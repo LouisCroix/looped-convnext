@@ -1,6 +1,6 @@
 # Image generation with Looped ConvNeXt
 
-[Paper](https://looped-convnext.github.io/static/paper.pdf) · [Project page](https://looped-convnext.github.io/) · [Checkpoints](WEIGHTS.md) · [Samples](visuals/denoising/)
+[Paper](https://looped-convnext.github.io/static/paper.pdf) · [Project page](https://looped-convnext.github.io/) · [Samples](visuals/denoising/)
 
 Code for training and sampling Looped ConvNeXt and Looped SiT on ImageNet at 256 × 256.
 

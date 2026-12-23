@@ -4,7 +4,7 @@ Run these commands from this directory with the dependencies in `requirements.tx
 
 - `python sample.py --list` lists the available models.
 - `python tests/test_cpu.py` exercises training, resume, export and sampling on synthetic data.
-- See [weights](../WEIGHTS.md) for the checkpoint inventory and [generator receptive fields](../receptive_field/README.md) for analysis.
+- See [generator receptive fields](../receptive_field/README.md) for analysis.
 
 The tables reproduce reported results from [models.json](models.json) and [expected_values.json](expected_values.json).
 
