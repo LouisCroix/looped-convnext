@@ -1,0 +1,21 @@
+# Local environments and caches
+.venv/
+.vscode/
+__pycache__/
+*.py[cod]
+.cache/
+.pytest_cache/
+.env
+
+# Datasets and training artifacts
+/data/
+/imagenet/
+logs/
+outputs/
+outputs_raw_recovery/
+wandb/
+checkpoints/
+*.pt
+*.pth
+*.ckpt
+*.safetensors

@@ -1,0 +1,45 @@
+{
+ "about": "ImageNet validation photos of the ImageNet figure: file names only. Paths are relative to the validation folder with one sub-folder per class. Order matters: the first six of a set are fitted, the last two are only projected; three of the eight are shown.",
+ "sets": {
+  "golden_retriever": [
+   {"id": "golden_retriever_1", "path": "n02099601/ILSVRC2012_val_00001123.JPEG", "role": "fitted", "shown": true},
+   {"id": "golden_retriever_2", "path": "n02099601/ILSVRC2012_val_00005697.JPEG", "role": "fitted", "shown": true},
+   {"id": "golden_retriever_3", "path": "n02099601/ILSVRC2012_val_00006981.JPEG", "role": "fitted", "shown": false},
+   {"id": "golden_retriever_4", "path": "n02099601/ILSVRC2012_val_00007629.JPEG", "role": "fitted", "shown": false},
+   {"id": "golden_retriever_5", "path": "n02099601/ILSVRC2012_val_00008772.JPEG", "role": "fitted", "shown": false},
+   {"id": "golden_retriever_6", "path": "n02099601/ILSVRC2012_val_00010298.JPEG", "role": "fitted", "shown": false},
+   {"id": "golden_retriever_7", "path": "n02099601/ILSVRC2012_val_00011373.JPEG", "role": "held out", "shown": false},
+   {"id": "golden_retriever_8", "path": "n02099601/ILSVRC2012_val_00012954.JPEG", "role": "held out", "shown": true}
+  ],
+  "robin": [
+   {"id": "robin_1", "path": "n01558993/ILSVRC2012_val_00001598.JPEG", "role": "fitted", "shown": true},
+   {"id": "robin_2", "path": "n01558993/ILSVRC2012_val_00002825.JPEG", "role": "fitted", "shown": true},
+   {"id": "robin_3", "path": "n01558993/ILSVRC2012_val_00005412.JPEG", "role": "fitted", "shown": false},
+   {"id": "robin_4", "path": "n01558993/ILSVRC2012_val_00005594.JPEG", "role": "fitted", "shown": false},
+   {"id": "robin_5", "path": "n01558993/ILSVRC2012_val_00005833.JPEG", "role": "fitted", "shown": false},
+   {"id": "robin_6", "path": "n01558993/ILSVRC2012_val_00006030.JPEG", "role": "fitted", "shown": false},
+   {"id": "robin_7", "path": "n01558993/ILSVRC2012_val_00007667.JPEG", "role": "held out", "shown": false},
+   {"id": "robin_8", "path": "n01558993/ILSVRC2012_val_00009092.JPEG", "role": "held out", "shown": true}
+  ],
+  "airliner": [
+   {"id": "airliner_1", "path": "n02690373/ILSVRC2012_val_00000631.JPEG", "role": "fitted", "shown": true},
+   {"id": "airliner_2", "path": "n02690373/ILSVRC2012_val_00001390.JPEG", "role": "fitted", "shown": true},
+   {"id": "airliner_3", "path": "n02690373/ILSVRC2012_val_00001506.JPEG", "role": "fitted", "shown": false},
+   {"id": "airliner_4", "path": "n02690373/ILSVRC2012_val_00001952.JPEG", "role": "fitted", "shown": false},
+   {"id": "airliner_5", "path": "n02690373/ILSVRC2012_val_00003960.JPEG", "role": "fitted", "shown": false},
+   {"id": "airliner_6", "path": "n02690373/ILSVRC2012_val_00008292.JPEG", "role": "fitted", "shown": false},
+   {"id": "airliner_7", "path": "n02690373/ILSVRC2012_val_00009537.JPEG", "role": "held out", "shown": false},
+   {"id": "airliner_8", "path": "n02690373/ILSVRC2012_val_00010597.JPEG", "role": "held out", "shown": true}
+  ],
+  "sports_car": [
+   {"id": "sports_car_1", "path": "n04285008/ILSVRC2012_val_00001247.JPEG", "role": "fitted", "shown": true},
+   {"id": "sports_car_2", "path": "n04285008/ILSVRC2012_val_00003049.JPEG", "role": "fitted", "shown": true},
+   {"id": "sports_car_3", "path": "n04285008/ILSVRC2012_val_00004076.JPEG", "role": "fitted", "shown": false},
+   {"id": "sports_car_4", "path": "n04285008/ILSVRC2012_val_00004868.JPEG", "role": "fitted", "shown": false},
+   {"id": "sports_car_5", "path": "n04285008/ILSVRC2012_val_00004979.JPEG", "role": "fitted", "shown": false},
+   {"id": "sports_car_6", "path": "n04285008/ILSVRC2012_val_00008392.JPEG", "role": "fitted", "shown": false},
+   {"id": "sports_car_7", "path": "n04285008/ILSVRC2012_val_00009607.JPEG", "role": "held out", "shown": false},
+   {"id": "sports_car_8", "path": "n04285008/ILSVRC2012_val_00010455.JPEG", "role": "held out", "shown": true}
+  ]
+ }
+}

@@ -1,0 +1,692 @@
+{
+ "T-S-12x1": {
+  "family": "isotropic unlooped transformer (SiT-style)",
+  "blocks": 12,
+  "passes": 1,
+  "params": 32859280,
+  "params_M": 32.86,
+  "gflops": 6.05,
+  "train_steps": 400000,
+  "default_guidance": 4.0,
+  "guidance_source": "not from the paper, which shows no guided samples of this model; only the default of the grid mode of sample.py",
+  "config": {
+   "layout": "isotropic",
+   "kind": "T",
+   "dim": 384,
+   "heads": 6,
+   "depth": 12,
+   "loops": 1
+  },
+  "results": [],
+  "caption_results": [
+   {
+    "train_steps": 400000,
+    "fid": 60.0,
+    "samples": 50000,
+    "source": "caption of the supplementary hourglass figure"
+   }
+  ]
+ },
+ "C-S-12x1": {
+  "family": "isotropic unlooped ConvNeXt V2",
+  "blocks": 12,
+  "passes": 1,
+  "params": 32105776,
+  "params_M": 32.11,
+  "gflops": 5.75,
+  "train_steps": 400000,
+  "default_guidance": 4.0,
+  "guidance_source": "not from the paper, which shows no guided samples of this model; only the default of the grid mode of sample.py",
+  "config": {
+   "layout": "isotropic",
+   "kind": "C",
+   "dim": 480,
+   "depth": 12,
+   "loops": 1
+  },
+  "results": [],
+  "caption_results": [
+   {
+    "train_steps": 400000,
+    "fid": 54.0,
+    "samples": 50000,
+    "source": "caption of the supplementary hourglass figure"
+   }
+  ]
+ },
+ "T-S-3x4": {
+  "family": "isotropic looped transformer (SiT-style)",
+  "blocks": 3,
+  "passes": 4,
+  "params": 8920720,
+  "params_M": 8.92,
+  "gflops": 6.05,
+  "train_steps": 400000,
+  "default_guidance": 4.0,
+  "guidance_source": "not from the paper, which shows no guided samples of this model; only the default of the grid mode of sample.py",
+  "config": {
+   "layout": "isotropic",
+   "kind": "T",
+   "dim": 384,
+   "heads": 6,
+   "depth": 3,
+   "loops": 4
+  },
+  "results": []
+ },
+ "C-S-3x4": {
+  "family": "isotropic looped ConvNeXt V2",
+  "blocks": 3,
+  "passes": 4,
+  "params": 9012496,
+  "params_M": 9.01,
+  "gflops": 5.75,
+  "train_steps": 400000,
+  "default_guidance": 4.0,
+  "guidance_source": "not from the paper, which shows no guided samples of this model; only the default of the grid mode of sample.py",
+  "config": {
+   "layout": "isotropic",
+   "kind": "C",
+   "dim": 480,
+   "depth": 3,
+   "loops": 4
+  },
+  "results": []
+ },
+ "T-B-3x4": {
+  "family": "isotropic looped transformer (SiT-style)",
+  "blocks": 3,
+  "passes": 4,
+  "params": 34651408,
+  "params_M": 34.65,
+  "gflops": 23.0,
+  "train_steps": 400000,
+  "default_guidance": 2.5,
+  "guidance_source": "paper: generation table",
+  "config": {
+   "layout": "isotropic",
+   "kind": "T",
+   "dim": 768,
+   "heads": 12,
+   "depth": 3,
+   "loops": 4
+  },
+  "results": [
+   {
+    "checkpoint": "T-B-3x4",
+    "train_steps": 400000,
+    "fid": 44.54,
+    "sfid": 7.02,
+    "inception_score": 31.8,
+    "precision": 0.48,
+    "recall": 0.629,
+    "guidance_scale": 2.5,
+    "guided_fid": 10.05,
+    "guided_inception_score": 165.3
+   }
+  ]
+ },
+ "C-B-3x4": {
+  "family": "isotropic looped ConvNeXt V2",
+  "blocks": 3,
+  "passes": 4,
+  "params": 34613776,
+  "params_M": 34.61,
+  "gflops": 22.84,
+  "train_steps": 400000,
+  "default_guidance": 2.5,
+  "guidance_source": "paper: generation table",
+  "config": {
+   "layout": "isotropic",
+   "kind": "C",
+   "dim": 960,
+   "depth": 3,
+   "loops": 4
+  },
+  "results": [
+   {
+    "checkpoint": "C-B-3x4",
+    "train_steps": 400000,
+    "fid": 43.75,
+    "sfid": 7.66,
+    "inception_score": 34.2,
+    "precision": 0.518,
+    "recall": 0.593,
+    "guidance_scale": 2.5,
+    "guided_fid": 9.76,
+    "guided_inception_score": 186.8
+   }
+  ]
+ },
+ "T-H-3x4": {
+  "family": "isotropic looped transformer (SiT-style)",
+  "blocks": 3,
+  "passes": 4,
+  "params": 104766160,
+  "params_M": 104.77,
+  "gflops": 68.85,
+  "train_steps": 800000,
+  "default_guidance": 1.75,
+  "guidance_source": "paper: generation table",
+  "config": {
+   "layout": "isotropic",
+   "kind": "T",
+   "dim": 1344,
+   "heads": 16,
+   "depth": 3,
+   "loops": 4
+  },
+  "results": [
+   {
+    "checkpoint": "T-H-3x4-400K",
+    "train_steps": 400000,
+    "fid": 26.94,
+    "sfid": 5.54,
+    "inception_score": 52.2,
+    "precision": 0.583,
+    "recall": 0.627,
+    "guidance_scale": 2.25,
+    "guided_fid": 7.48,
+    "guided_inception_score": 235.0
+   },
+   {
+    "checkpoint": "T-H-3x4",
+    "train_steps": 800000,
+    "fid": 21.86,
+    "sfid": 5.7,
+    "inception_score": 63.6,
+    "precision": 0.611,
+    "recall": 0.641,
+    "guidance_scale": 1.75,
+    "guided_fid": 5.11,
+    "guided_inception_score": 212.7
+   }
+  ]
+ },
+ "C-H-3x4": {
+  "family": "isotropic looped ConvNeXt V2",
+  "blocks": 3,
+  "passes": 4,
+  "params": 104119696,
+  "params_M": 104.12,
+  "gflops": 69.74,
+  "train_steps": 800000,
+  "default_guidance": 1.75,
+  "guidance_source": "paper: generation table",
+  "config": {
+   "layout": "isotropic",
+   "kind": "C",
+   "dim": 1680,
+   "depth": 3,
+   "loops": 4
+  },
+  "results": [
+   {
+    "checkpoint": "C-H-3x4-400K",
+    "train_steps": 400000,
+    "fid": 27.29,
+    "sfid": 6.11,
+    "inception_score": 53.8,
+    "precision": 0.607,
+    "recall": 0.609,
+    "guidance_scale": 2.0,
+    "guided_fid": 6.72,
+    "guided_inception_score": 217.8
+   },
+   {
+    "checkpoint": "C-H-3x4",
+    "train_steps": 800000,
+    "fid": 22.34,
+    "sfid": 6.02,
+    "inception_score": 64.2,
+    "precision": 0.631,
+    "recall": 0.621,
+    "guidance_scale": 1.75,
+    "guided_fid": 5.19,
+    "guided_inception_score": 220.4
+   }
+  ]
+ },
+ "T-H-6x4": {
+  "family": "isotropic looped transformer (SiT-style)",
+  "blocks": 6,
+  "passes": 4,
+  "params": 103630096,
+  "params_M": 103.63,
+  "gflops": 71.11,
+  "train_steps": 800000,
+  "default_guidance": 1.75,
+  "guidance_source": "paper: generation table",
+  "config": {
+   "layout": "isotropic",
+   "kind": "T",
+   "dim": 960,
+   "heads": 16,
+   "depth": 6,
+   "loops": 4
+  },
+  "results": [
+   {
+    "checkpoint": "T-H-6x4",
+    "train_steps": 800000,
+    "fid": 18.49,
+    "sfid": 5.35,
+    "inception_score": 72.1,
+    "precision": 0.632,
+    "recall": 0.638,
+    "guidance_scale": 1.75,
+    "guided_fid": 4.52,
+    "guided_inception_score": 235.6
+   }
+  ]
+ },
+ "C-H-6x4": {
+  "family": "isotropic looped ConvNeXt V2",
+  "blocks": 6,
+  "passes": 4,
+  "params": 102735584,
+  "params_M": 102.74,
+  "gflops": 72.21,
+  "train_steps": 800000,
+  "default_guidance": 1.75,
+  "guidance_source": "paper: generation table",
+  "config": {
+   "layout": "isotropic",
+   "kind": "C",
+   "dim": 1208,
+   "depth": 6,
+   "loops": 4
+  },
+  "results": [
+   {
+    "checkpoint": "C-H-6x4",
+    "train_steps": 800000,
+    "fid": 18.65,
+    "sfid": 5.65,
+    "inception_score": 71.6,
+    "precision": 0.654,
+    "recall": 0.622,
+    "guidance_scale": 1.75,
+    "guided_fid": 4.71,
+    "guided_inception_score": 240.5
+   }
+  ]
+ },
+ "HC-B-3x4": {
+  "family": "hourglass looped ConvNeXt V2",
+  "blocks": 3,
+  "passes": 4,
+  "params": 32987620,
+  "params_M": 32.99,
+  "gflops": 5.57,
+  "train_steps": 400000,
+  "default_guidance": 2.5,
+  "guidance_source": "paper: generation table",
+  "config": {
+   "layout": "hourglass",
+   "kind": "C",
+   "enc": [2, 2],
+   "state_dim": 128,
+   "dim": 176,
+   "depth": 3,
+   "loops": 4
+  },
+  "results": [
+   {
+    "checkpoint": "HC-B-3x4",
+    "train_steps": 400000,
+    "fid": 41.56,
+    "sfid": 9.65,
+    "inception_score": 37.3,
+    "precision": 0.512,
+    "recall": 0.584,
+    "guidance_scale": 2.5,
+    "guided_fid": 8.23,
+    "guided_inception_score": 209.3
+   }
+  ]
+ },
+ "HC-H-3x4": {
+  "family": "hourglass looped ConvNeXt V2",
+  "blocks": 3,
+  "passes": 4,
+  "params": 103528324,
+  "params_M": 103.53,
+  "gflops": 18.28,
+  "train_steps": 800000,
+  "default_guidance": 1.75,
+  "guidance_source": "paper: generation table",
+  "config": {
+   "layout": "hourglass",
+   "kind": "C",
+   "enc": [2, 2],
+   "state_dim": 128,
+   "dim": 320,
+   "depth": 3,
+   "loops": 4
+  },
+  "results": [
+   {
+    "checkpoint": "HC-H-3x4-400K",
+    "train_steps": 400000,
+    "fid": 23.52,
+    "sfid": 7.27,
+    "inception_score": 64.8,
+    "precision": 0.605,
+    "recall": 0.63,
+    "guidance_scale": 2.0,
+    "guided_fid": 5.28,
+    "guided_inception_score": 275.1
+   },
+   {
+    "checkpoint": "HC-H-3x4",
+    "train_steps": 800000,
+    "fid": 18.93,
+    "sfid": 7.17,
+    "inception_score": 77.7,
+    "precision": 0.629,
+    "recall": 0.643,
+    "guidance_scale": 1.75,
+    "guided_fid": 3.8,
+    "guided_inception_score": 273.8
+   }
+  ]
+ },
+ "HC-H-6x4": {
+  "family": "hourglass looped ConvNeXt V2",
+  "blocks": 6,
+  "passes": 4,
+  "params": 105758724,
+  "params_M": 105.76,
+  "gflops": 18.26,
+  "train_steps": 800000,
+  "default_guidance": 1.75,
+  "guidance_source": "paper: generation table",
+  "config": {
+   "layout": "hourglass",
+   "kind": "C",
+   "enc": [2, 2],
+   "state_dim": 128,
+   "dim": 256,
+   "depth": 6,
+   "loops": 4
+  },
+  "results": [
+   {
+    "checkpoint": "HC-H-6x4",
+    "train_steps": 800000,
+    "fid": 18.68,
+    "sfid": 7.35,
+    "inception_score": 79.0,
+    "precision": 0.624,
+    "recall": 0.638,
+    "guidance_scale": 1.75,
+    "guided_fid": 3.82,
+    "guided_inception_score": 273.5
+   }
+  ]
+ },
+ "HC-H-3x8": {
+  "family": "hourglass looped ConvNeXt V2",
+  "blocks": 3,
+  "passes": 8,
+  "params": 103533444,
+  "params_M": 103.53,
+  "gflops": 28.47,
+  "train_steps": 800000,
+  "default_guidance": 1.75,
+  "guidance_source": "paper: generation table",
+  "config": {
+   "layout": "hourglass",
+   "kind": "C",
+   "enc": [2, 2],
+   "state_dim": 128,
+   "dim": 320,
+   "depth": 3,
+   "loops": 8
+  },
+  "results": [
+   {
+    "checkpoint": "HC-H-3x8",
+    "train_steps": 800000,
+    "fid": 16.9,
+    "sfid": 6.87,
+    "inception_score": 84.2,
+    "precision": 0.637,
+    "recall": 0.642,
+    "guidance_scale": 1.75,
+    "guided_fid": 3.75,
+    "guided_inception_score": 279.8
+   }
+  ]
+ },
+ "HC-H-3x4-exit": {
+  "family": "hourglass looped ConvNeXt V2, fine-tuned with the exit loss for 50K steps from HC-H-3x4 at 800K",
+  "blocks": 3,
+  "passes": 4,
+  "params": 103528324,
+  "params_M": 103.53,
+  "gflops": 18.28,
+  "train_steps": 850000,
+  "default_guidance": 1.75,
+  "guidance_source": "paper: exit-loss table",
+  "config": {
+   "layout": "hourglass",
+   "kind": "C",
+   "enc": [2, 2],
+   "state_dim": 128,
+   "dim": 320,
+   "depth": 3,
+   "loops": 4,
+   "exit_weight": 0.5
+  },
+  "results": []
+ },
+ "HT-H-3x4": {
+  "family": "hourglass looped transformer (SiT-style)",
+  "blocks": 3,
+  "passes": 4,
+  "params": 100095236,
+  "params_M": 100.1,
+  "gflops": 19.53,
+  "train_steps": 800000,
+  "default_guidance": 1.75,
+  "guidance_source": "paper: generation table",
+  "config": {
+   "layout": "hourglass",
+   "kind": "T",
+   "enc": [2, 2],
+   "head_mults": [2, 4, 8],
+   "qk_norm": true,
+   "dim": 256,
+   "depth": 3,
+   "loops": 4
+  },
+  "results": [
+   {
+    "checkpoint": "HT-H-3x4-400K",
+    "train_steps": 400000,
+    "fid": 32.04,
+    "sfid": 6.85,
+    "inception_score": 47.5,
+    "precision": 0.547,
+    "recall": 0.632,
+    "guidance_scale": 2.0,
+    "guided_fid": 6.39,
+    "guided_inception_score": 199.2
+   },
+   {
+    "checkpoint": "HT-H-3x4",
+    "train_steps": 800000,
+    "fid": 24.85,
+    "sfid": 6.64,
+    "inception_score": 60.9,
+    "precision": 0.579,
+    "recall": 0.649,
+    "guidance_scale": 1.75,
+    "guided_fid": 4.91,
+    "guided_inception_score": 215.3
+   }
+  ]
+ },
+ "HT-H-6x4": {
+  "family": "hourglass looped transformer (SiT-style)",
+  "blocks": 6,
+  "passes": 4,
+  "params": 103709636,
+  "params_M": 103.71,
+  "gflops": 19.79,
+  "train_steps": 800000,
+  "default_guidance": 1.75,
+  "guidance_source": "paper: generation table",
+  "config": {
+   "layout": "hourglass",
+   "kind": "T",
+   "enc": [2, 2],
+   "head_mults": [2, 4, 8],
+   "qk_norm": true,
+   "dim": 208,
+   "depth": 6,
+   "loops": 4
+  },
+  "results": [
+   {
+    "checkpoint": "HT-H-6x4",
+    "train_steps": 800000,
+    "fid": 24.97,
+    "sfid": 6.99,
+    "inception_score": 61.2,
+    "precision": 0.575,
+    "recall": 0.641,
+    "guidance_scale": 1.75,
+    "guided_fid": 4.67,
+    "guided_inception_score": 219.0
+   }
+  ]
+ },
+ "T-H-3x4-400K": {
+  "same_model_as": "T-H-3x4",
+  "family": "isotropic looped transformer (SiT-style)",
+  "blocks": 3,
+  "passes": 4,
+  "params": 104766160,
+  "params_M": 104.77,
+  "gflops": 68.85,
+  "train_steps": 400000,
+  "default_guidance": 2.25,
+  "guidance_source": "paper: generation table",
+  "config": {
+   "layout": "isotropic",
+   "kind": "T",
+   "dim": 1344,
+   "heads": 16,
+   "depth": 3,
+   "loops": 4
+  }
+ },
+ "C-H-3x4-400K": {
+  "same_model_as": "C-H-3x4",
+  "family": "isotropic looped ConvNeXt V2",
+  "blocks": 3,
+  "passes": 4,
+  "params": 104119696,
+  "params_M": 104.12,
+  "gflops": 69.74,
+  "train_steps": 400000,
+  "default_guidance": 2.0,
+  "guidance_source": "paper: generation table",
+  "config": {
+   "layout": "isotropic",
+   "kind": "C",
+   "dim": 1680,
+   "depth": 3,
+   "loops": 4
+  }
+ },
+ "HC-H-3x4-400K": {
+  "same_model_as": "HC-H-3x4",
+  "family": "hourglass looped ConvNeXt V2",
+  "blocks": 3,
+  "passes": 4,
+  "params": 103528324,
+  "params_M": 103.53,
+  "gflops": 18.28,
+  "train_steps": 400000,
+  "default_guidance": 2.0,
+  "guidance_source": "paper: generation table",
+  "config": {
+   "layout": "hourglass",
+   "kind": "C",
+   "enc": [2, 2],
+   "state_dim": 128,
+   "dim": 320,
+   "depth": 3,
+   "loops": 4
+  }
+ },
+ "HT-H-3x4-400K": {
+  "same_model_as": "HT-H-3x4",
+  "family": "hourglass looped transformer (SiT-style)",
+  "blocks": 3,
+  "passes": 4,
+  "params": 100095236,
+  "params_M": 100.1,
+  "gflops": 19.53,
+  "train_steps": 400000,
+  "default_guidance": 2.0,
+  "guidance_source": "paper: generation table",
+  "config": {
+   "layout": "hourglass",
+   "kind": "T",
+   "enc": [2, 2],
+   "head_mults": [2, 4, 8],
+   "qk_norm": true,
+   "dim": 256,
+   "depth": 3,
+   "loops": 4
+  }
+ },
+ "HC-H-3x4-450K": {
+  "same_model_as": "HC-H-3x4",
+  "family": "hourglass looped ConvNeXt V2",
+  "blocks": 3,
+  "passes": 4,
+  "params": 103528324,
+  "params_M": 103.53,
+  "gflops": 18.28,
+  "train_steps": 450000,
+  "default_guidance": 1.875,
+  "guidance_source": "paper: exit-loss table",
+  "config": {
+   "layout": "hourglass",
+   "kind": "C",
+   "enc": [2, 2],
+   "state_dim": 128,
+   "dim": 320,
+   "depth": 3,
+   "loops": 4
+  }
+ },
+ "HC-H-3x4-exit-450K": {
+  "same_model_as": "HC-H-3x4-exit",
+  "family": "hourglass looped ConvNeXt V2, fine-tuned with the exit loss for 50K steps from HC-H-3x4 at 400K",
+  "blocks": 3,
+  "passes": 4,
+  "params": 103528324,
+  "params_M": 103.53,
+  "gflops": 18.28,
+  "train_steps": 450000,
+  "default_guidance": 1.875,
+  "guidance_source": "paper: exit-loss table",
+  "config": {
+   "layout": "hourglass",
+   "kind": "C",
+   "enc": [2, 2],
+   "state_dim": 128,
+   "dim": 320,
+   "depth": 3,
+   "loops": 4,
+   "exit_weight": 0.5
+  }
+ }
+}

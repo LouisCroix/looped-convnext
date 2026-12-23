@@ -1,0 +1,8 @@
+torch>=2.5
+numpy
+pillow
+# the Stable Diffusion VAE: sample.py (images) and tools/prepare_latents.py. Not needed for train.py or sample.py --latents
+diffusers>=0.25
+# optional, only for tools/fid.py:
+# torch-fidelity
+# tested with Python 3.12, torch 2.14.1, numpy 2.5.4, pillow 13.0.0, diffusers 0.42.1

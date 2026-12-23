@@ -1,0 +1,2 @@
+-r ../../recognition/receptive_field/requirements.txt
+# Install diffusers>=0.25 for prepare_latents.py.

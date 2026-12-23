@@ -1,0 +1,174 @@
+{
+ "about": [
+  "The samples shown in the figures of the paper. tools/paper_samples.py reads this file and writes them as PNG.",
+  "A pick is 'class:index'. Sampler: SDE, EMA weights.",
+  "source 'class batches': all samples of a class were drawn in one batch; index is the row, and the noise seed is (seed, class).",
+  "source '50K set': the bulk mode of sample.py; the pick is sample number class + 1000 * index, and batch b has the seed (seed, b).",
+  "gpu: the GPU type whose random numbers were used (see looped_gen/noise.py). passes: numbers of passes, if not as trained.",
+  "selected: true = chosen by eye, as the captions say."
+ ],
+ "class_names": {
+  "11": "goldfinch",
+  "22": "bald eagle",
+  "88": "macaw",
+  "90": "lorikeet",
+  "94": "hummingbird",
+  "107": "jellyfish",
+  "144": "pelican",
+  "207": "golden retriever",
+  "229": "Old English sheepdog",
+  "232": "Border collie",
+  "259": "Pomeranian",
+  "263": "Pembroke corgi",
+  "279": "arctic fox",
+  "288": "leopard",
+  "291": "lion",
+  "323": "monarch butterfly",
+  "387": "red panda",
+  "388": "giant panda",
+  "417": "balloon",
+  "425": "barn",
+  "437": "beacon",
+  "483": "castle",
+  "649": "megalith",
+  "933": "cheeseburger",
+  "947": "mushroom (agaric)",
+  "949": "strawberry",
+  "980": "volcano"
+ },
+ "figures": {
+  "samples_pair": {
+   "figure": "main paper, selected samples of the hourglass Looped SiT and Looped ConvNeXt",
+   "label": "fig:samples",
+   "selected": true,
+   "source": "class batches",
+   "steps": 250,
+   "seed": 7,
+   "batch": 32,
+   "gpu": "RTX A5000",
+   "panels": [
+    {
+     "guidance": 3.0,
+     "models": ["HT-H-6x4", "HC-H-3x4"],
+     "picks": ["207:20", "263:27", "291:7", "88:29", "22:14", "94:3", "323:1", "649:2"]
+    }
+   ]
+  },
+  "selected": {
+   "figure": "main paper, selected samples without and with guidance",
+   "label": "fig:gen_qual_selected",
+   "selected": true,
+   "source": "class batches",
+   "steps": 250,
+   "seed": 7,
+   "batch": 32,
+   "gpu": "RTX A5000",
+   "panels": [
+    {
+     "guidance": 1.0,
+     "models": ["HT-H-6x4", "HC-H-3x4"],
+     "picks": ["232:26", "259:3", "291:14", "22:25", "90:30", "323:4", "980:21", "947:2"]
+    },
+    {
+     "guidance": 3.0,
+     "models": ["HT-H-6x4", "HC-H-3x4"],
+     "picks": ["229:7", "263:1", "288:16", "11:3", "94:4", "144:21", "417:15", "425:12"]
+    }
+   ]
+  },
+  "exit_loss": {
+   "figure": "main paper, exit loss, panel (c): samples at 1 to 4 passes",
+   "label": "fig:elastic",
+   "selected": true,
+   "source": "class batches",
+   "steps": 250,
+   "seed": 7,
+   "batch": 8,
+   "gpu": "RTX A5000",
+   "panels": [
+    {
+     "guidance": 3.0,
+     "passes": [1, 2, 3, 4],
+     "models": ["HC-H-3x4", "HC-H-3x4-exit"],
+     "picks": ["417:5", "388:3"]
+    }
+   ]
+  },
+  "exit_loss_both": {
+   "figure": "optional figure, samples at 1 to 4 passes for both training lengths",
+   "label": "fig:supp_elastic_samples",
+   "selected": true,
+   "source": "class batches",
+   "steps": 250,
+   "seed": 7,
+   "batch": 8,
+   "gpu": "RTX A5000",
+   "panels": [
+    {
+     "guidance": 3.0,
+     "passes": [1, 2, 3, 4],
+     "models": ["HC-H-3x4-450K", "HC-H-3x4-exit-450K", "HC-H-3x4", "HC-H-3x4-exit"],
+     "picks": ["417:5", "388:3"]
+    }
+   ]
+  },
+  "uncurated": {
+   "figure": "supplement, uncurated samples",
+   "label": "fig:supp_gen_uncurated",
+   "selected": false,
+   "source": "50K set",
+   "steps": 250,
+   "seed": 0,
+   "batch": 250,
+   "panels": [
+    {
+     "guidance": 1.0,
+     "models": ["T-H-3x4", "HC-H-3x4"],
+     "gpu": {
+      "T-H-3x4": "L40S",
+      "HC-H-3x4": "L40S"
+     },
+     "picks": ["207:0", "88:0", "279:0", "387:0", "291:0", "107:0", "980:0", "437:0", "483:0", "417:0", "933:0", "949:0"]
+    },
+    {
+     "guidance": 1.75,
+     "models": ["T-H-3x4", "HC-H-3x4"],
+     "gpu": {
+      "T-H-3x4": "L40S",
+      "HC-H-3x4": "RTX A5000"
+     },
+     "picks": ["207:0", "88:0", "279:0", "387:0", "291:0", "107:0", "980:0", "437:0", "483:0", "417:0", "933:0", "949:0"]
+    }
+   ]
+  },
+  "uncurated_more": {
+   "figure": "supplement, more uncurated samples (three further samples per class)",
+   "label": "fig:supp_gen_uncurated_more",
+   "selected": false,
+   "source": "50K set",
+   "steps": 250,
+   "seed": 0,
+   "batch": 250,
+   "panels": [
+    {
+     "guidance": 1.0,
+     "models": ["T-H-3x4", "HC-H-3x4"],
+     "gpu": {
+      "T-H-3x4": "L40S",
+      "HC-H-3x4": "L40S"
+     },
+     "picks": ["207:1", "88:1", "279:1", "387:1", "291:1", "107:1", "980:1", "437:1", "483:1", "417:1", "933:1", "949:1", "207:2", "88:2", "279:2", "387:2", "291:2", "107:2", "980:2", "437:2", "483:2", "417:2", "933:2", "949:2", "207:3", "88:3", "279:3", "387:3", "291:3", "107:3", "980:3", "437:3", "483:3", "417:3", "933:3", "949:3"]
+    },
+    {
+     "guidance": 1.75,
+     "models": ["T-H-3x4", "HC-H-3x4"],
+     "gpu": {
+      "T-H-3x4": "L40S",
+      "HC-H-3x4": "RTX A5000"
+     },
+     "picks": ["207:1", "88:1", "279:1", "387:1", "291:1", "107:1", "980:1", "437:1", "483:1", "417:1", "933:1", "949:1", "207:2", "88:2", "279:2", "387:2", "291:2", "107:2", "980:2", "437:2", "483:2", "417:2", "933:2", "949:2", "207:3", "88:3", "279:3", "387:3", "291:3", "107:3", "980:3", "437:3", "483:3", "417:3", "933:3", "949:3"]
+    }
+   ]
+  }
+ }
+}

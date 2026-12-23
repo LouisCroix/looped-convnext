@@ -1,0 +1,8 @@
+torch>=2.5
+numpy
+Pillow
+
+# Only for some steps:
+#   torchvision   imported by the recognition model code (not by this package)
+#   timm>=0.9, einops   imported by the looped ViT code; without them small stand-ins are used (erf/fallbacks.py)
+#   diffusers>=0.25   prepare_latents.py only (the image autoencoder)

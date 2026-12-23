@@ -1,0 +1,11 @@
+# needed by this package
+torch>=2.5
+numpy>=2.0
+Pillow
+
+# needed by the model code you point --code to
+torchvision
+
+# used by the looped ViT's model file; when missing, densepca/compat.py stands in for the few functions it needs
+# timm>=0.9
+# einops

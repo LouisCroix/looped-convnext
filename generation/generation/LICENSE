@@ -1,0 +1,36 @@
+THIRD-PARTY NOTICES (this file is not a licence for the whole folder)
+
+The authors' own code in this folder and the weights in checkpoints/ have no licence yet. They are for use inside the lab;
+do not share them outside. See NOTICE.md in the folder above. The MIT License printed below applies only to the parts named
+here, which are taken from or derived from other projects.
+
+The ConvNeXt V2 block, Global Response Normalization and the patch-to-image reshape in looped_gen/models.py, and the
+block with a per-pass vector and the downsampling layer in looped_gen/hourglass.py, are derived from the ConvNeXt V2 code
+base (facebookresearch/ConvNeXt-V2):
+
+Copyright (c) Meta Platforms, Inc. and affiliates.
+
+The function center_crop_arr in tools/prepare_latents.py is taken from openai/guided-diffusion; the timestep features in
+looped_gen/models.py and the Inception Score in tools/fid.py follow code of the same project:
+
+Copyright (c) 2021 OpenAI
+
+MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

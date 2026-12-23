@@ -1,0 +1,17 @@
+# Install the PyTorch and torchvision builds for your hardware first.
+torch>=2.5
+torchvision
+numpy>=2.0
+Pillow
+timm==1.0.25
+einops>=0.8
+safetensors
+matplotlib
+tqdm
+wandb
+-r requirements-dino-analysis.txt
+
+# Image generation and latent preparation
+diffusers>=0.25
+# Optional for generation/generation/tools/fid.py
+# torch-fidelity

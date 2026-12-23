@@ -1,0 +1,90 @@
+{
+ "about": [
+  "Values the paper reports outside its generation table (that table is in models.json).",
+  "source: table = printed in a table; caption = printed in a caption only; curve = last point of a curve figure, read from the data behind the figure (the captions print it with one decimal).",
+  "checkpoint: the public name of the weights; null = a training length for which no file is named."
+ ],
+ "protocols": {
+  "fid10k": "10,000 samples, EMA weights, 50 Euler steps, seed 0, batch 250, VAE in bfloat16 (sample.py --n 10000 --vae_bf16), tools/fid.py against the statistics of the ADM reference batch",
+  "fid50k": "50,000 samples, EMA weights, 250 SDE steps, ADM evaluation suite"
+ },
+ "monitor_table": {
+  "paper_item": "companion table of all 104M models (tab:generation_monitor); its 800K values are also the end points of the curve figures of the 104M models",
+  "rows": [
+   {"model": "T-H-3x4", "checkpoint": "T-H-3x4-400K", "train_steps": 400000, "guidance": 1.0, "fid10k": 31.82, "inception_score": 50.8, "source": "table"},
+   {"model": "T-H-3x4", "checkpoint": "T-H-3x4", "train_steps": 800000, "guidance": 1.0, "fid10k": 26.45, "inception_score": 62.2, "source": "table"},
+   {"model": "T-H-6x4", "checkpoint": null, "train_steps": 400000, "guidance": 1.0, "fid10k": 28.82, "inception_score": 56.2, "source": "table"},
+   {"model": "T-H-6x4", "checkpoint": "T-H-6x4", "train_steps": 800000, "guidance": 1.0, "fid10k": 23.02, "inception_score": 70.4, "source": "table"},
+   {"model": "HT-H-3x4", "checkpoint": "HT-H-3x4-400K", "train_steps": 400000, "guidance": 1.0, "fid10k": 37.41, "inception_score": 45.0, "source": "table"},
+   {"model": "HT-H-3x4", "checkpoint": "HT-H-3x4", "train_steps": 800000, "guidance": 1.0, "fid10k": 30.11, "inception_score": 58.5, "source": "table"},
+   {"model": "HT-H-6x4", "checkpoint": null, "train_steps": 400000, "guidance": 1.0, "fid10k": 37.35, "inception_score": 45.4, "source": "table"},
+   {"model": "HT-H-6x4", "checkpoint": "HT-H-6x4", "train_steps": 800000, "guidance": 1.0, "fid10k": 30.06, "inception_score": 59.9, "source": "table"},
+   {"model": "C-H-3x4", "checkpoint": "C-H-3x4-400K", "train_steps": 400000, "guidance": 1.0, "fid10k": 32.03, "inception_score": 51.5, "source": "table"},
+   {"model": "C-H-3x4", "checkpoint": "C-H-3x4", "train_steps": 800000, "guidance": 1.0, "fid10k": 27.12, "inception_score": 62.9, "source": "table"},
+   {"model": "C-H-6x4", "checkpoint": null, "train_steps": 400000, "guidance": 1.0, "fid10k": 28.63, "inception_score": 57.6, "source": "table"},
+   {"model": "C-H-6x4", "checkpoint": "C-H-6x4", "train_steps": 800000, "guidance": 1.0, "fid10k": 23.09, "inception_score": 71.9, "source": "table"},
+   {"model": "HC-H-3x4", "checkpoint": "HC-H-3x4-400K", "train_steps": 400000, "guidance": 1.0, "fid10k": 28.05, "inception_score": 62.9, "source": "table"},
+   {"model": "HC-H-3x4", "checkpoint": "HC-H-3x4", "train_steps": 800000, "guidance": 1.0, "fid10k": 23.74, "inception_score": 75.7, "source": "table"},
+   {"model": "HC-H-3x8", "checkpoint": null, "train_steps": 400000, "guidance": 1.0, "fid10k": 26.68, "inception_score": 66.2, "source": "table"},
+   {"model": "HC-H-3x8", "checkpoint": "HC-H-3x8", "train_steps": 800000, "guidance": 1.0, "fid10k": 21.85, "inception_score": 79.3, "source": "table"},
+   {"model": "HC-H-6x4", "checkpoint": null, "train_steps": 400000, "guidance": 1.0, "fid10k": 28.94, "inception_score": 60.7, "source": "table"},
+   {"model": "HC-H-6x4", "checkpoint": "HC-H-6x4", "train_steps": 800000, "guidance": 1.0, "fid10k": 23.58, "inception_score": 75.9, "source": "table"}
+  ]
+ },
+ "exit_loss_table": {
+  "paper_item": "exit-loss table (tab:elastic_hourglass) and panels (a, b) of the exit-loss figure (fig:elastic)",
+  "rows": [
+   {"checkpoint": "HC-H-3x4-450K", "train_steps": 450000, "passes": 4, "gflops": 18.28, "guidance": 1.0, "fid10k": 27.63, "inception_score": 64.7, "source": "table"},
+   {"checkpoint": "HC-H-3x4-exit-450K", "train_steps": 450000, "passes": 4, "gflops": 18.28, "guidance": 1.0, "fid10k": 28.09, "inception_score": 63.8, "source": "table"},
+   {"checkpoint": "HC-H-3x4-450K", "train_steps": 450000, "passes": 4, "gflops": 18.28, "guidance": 1.875, "fid10k": 6.97, "inception_score": 250.9, "source": "table"},
+   {"checkpoint": "HC-H-3x4-exit-450K", "train_steps": 450000, "passes": 4, "gflops": 18.28, "guidance": 1.875, "fid10k": 6.98, "inception_score": 251.8, "source": "table"},
+   {"checkpoint": "HC-H-3x4-450K", "train_steps": 450000, "passes": 3, "gflops": 15.74, "guidance": 1.0, "fid10k": 121.11, "inception_score": 13.2, "source": "table"},
+   {"checkpoint": "HC-H-3x4-exit-450K", "train_steps": 450000, "passes": 3, "gflops": 15.74, "guidance": 1.0, "fid10k": 31.72, "inception_score": 57.6, "source": "table"},
+   {"checkpoint": "HC-H-3x4-450K", "train_steps": 450000, "passes": 3, "gflops": 15.74, "guidance": 1.875, "fid10k": 49.68, "inception_score": 63.8, "source": "table"},
+   {"checkpoint": "HC-H-3x4-exit-450K", "train_steps": 450000, "passes": 3, "gflops": 15.74, "guidance": 1.875, "fid10k": 7.22, "inception_score": 237.5, "source": "table"},
+   {"checkpoint": "HC-H-3x4-450K", "train_steps": 450000, "passes": 2, "gflops": 13.19, "guidance": 1.0, "fid10k": 176.34, "inception_score": 7.0, "source": "table"},
+   {"checkpoint": "HC-H-3x4-exit-450K", "train_steps": 450000, "passes": 2, "gflops": 13.19, "guidance": 1.0, "fid10k": 43.32, "inception_score": 42.6, "source": "table"},
+   {"checkpoint": "HC-H-3x4-450K", "train_steps": 450000, "passes": 2, "gflops": 13.19, "guidance": 1.875, "fid10k": 134.46, "inception_score": 12.9, "source": "table"},
+   {"checkpoint": "HC-H-3x4-exit-450K", "train_steps": 450000, "passes": 2, "gflops": 13.19, "guidance": 1.875, "fid10k": 8.94, "inception_score": 196.2, "source": "table"},
+   {"checkpoint": "HC-H-3x4-450K", "train_steps": 450000, "passes": 1, "gflops": 10.64, "guidance": 1.0, "fid10k": 198.96, "inception_score": 5.5, "source": "table"},
+   {"checkpoint": "HC-H-3x4-exit-450K", "train_steps": 450000, "passes": 1, "gflops": 10.64, "guidance": 1.0, "fid10k": 71.39, "inception_score": 23.9, "source": "table"},
+   {"checkpoint": "HC-H-3x4-450K", "train_steps": 450000, "passes": 1, "gflops": 10.64, "guidance": 1.875, "fid10k": 174.41, "inception_score": 7.5, "source": "table"},
+   {"checkpoint": "HC-H-3x4-exit-450K", "train_steps": 450000, "passes": 1, "gflops": 10.64, "guidance": 1.875, "fid10k": 20.51, "inception_score": 107.6, "source": "table"},
+   {"checkpoint": "HC-H-3x4", "train_steps": 800000, "passes": 4, "gflops": 18.28, "guidance": 1.0, "fid10k": 23.8, "inception_score": 75.6, "source": "table"},
+   {"checkpoint": "HC-H-3x4-exit", "train_steps": 850000, "passes": 4, "gflops": 18.28, "guidance": 1.0, "fid10k": 24.07, "inception_score": 74.8, "source": "table"},
+   {"checkpoint": "HC-H-3x4", "train_steps": 800000, "passes": 4, "gflops": 18.28, "guidance": 1.75, "fid10k": 6.18, "inception_score": 263.1, "source": "table"},
+   {"checkpoint": "HC-H-3x4-exit", "train_steps": 850000, "passes": 4, "gflops": 18.28, "guidance": 1.75, "fid10k": 6.19, "inception_score": 263.0, "source": "table"},
+   {"checkpoint": "HC-H-3x4", "train_steps": 800000, "passes": 3, "gflops": 15.74, "guidance": 1.0, "fid10k": 126.59, "inception_score": 12.4, "source": "table"},
+   {"checkpoint": "HC-H-3x4-exit", "train_steps": 850000, "passes": 3, "gflops": 15.74, "guidance": 1.0, "fid10k": 27.4, "inception_score": 67.4, "source": "table"},
+   {"checkpoint": "HC-H-3x4", "train_steps": 800000, "passes": 3, "gflops": 15.74, "guidance": 1.75, "fid10k": 63.82, "inception_score": 47.2, "source": "table"},
+   {"checkpoint": "HC-H-3x4-exit", "train_steps": 850000, "passes": 3, "gflops": 15.74, "guidance": 1.75, "fid10k": 6.51, "inception_score": 247.7, "source": "table"},
+   {"checkpoint": "HC-H-3x4", "train_steps": 800000, "passes": 2, "gflops": 13.19, "guidance": 1.0, "fid10k": 180.7, "inception_score": 6.4, "source": "table"},
+   {"checkpoint": "HC-H-3x4-exit", "train_steps": 850000, "passes": 2, "gflops": 13.19, "guidance": 1.0, "fid10k": 39.43, "inception_score": 49.1, "source": "table"},
+   {"checkpoint": "HC-H-3x4", "train_steps": 800000, "passes": 2, "gflops": 13.19, "guidance": 1.75, "fid10k": 150.69, "inception_score": 9.9, "source": "table"},
+   {"checkpoint": "HC-H-3x4-exit", "train_steps": 850000, "passes": 2, "gflops": 13.19, "guidance": 1.75, "fid10k": 8.34, "inception_score": 202.0, "source": "table"},
+   {"checkpoint": "HC-H-3x4", "train_steps": 800000, "passes": 1, "gflops": 10.64, "guidance": 1.0, "fid10k": 199.69, "inception_score": 5.2, "source": "table"},
+   {"checkpoint": "HC-H-3x4-exit", "train_steps": 850000, "passes": 1, "gflops": 10.64, "guidance": 1.0, "fid10k": 69.12, "inception_score": 25.1, "source": "table"},
+   {"checkpoint": "HC-H-3x4", "train_steps": 800000, "passes": 1, "gflops": 10.64, "guidance": 1.75, "fid10k": 182.13, "inception_score": 6.5, "source": "table"},
+   {"checkpoint": "HC-H-3x4-exit", "train_steps": 850000, "passes": 1, "gflops": 10.64, "guidance": 1.75, "fid10k": 21.46, "inception_score": 105.2, "source": "table"}
+  ]
+ },
+ "curve_end_points": {
+  "paper_item": "curve figures of the 9M and 33-35M models (fig:supp_gen_isotropic, fig:supp_hourglass, fig:gen_curves)",
+  "rows": [
+   {"model": "T-S-3x4", "checkpoint": "T-S-3x4", "train_steps": 400000, "guidance": 1.0, "fid10k": 81.71, "inception_score": 17.2, "source": "curve"},
+   {"model": "C-S-3x4", "checkpoint": "C-S-3x4", "train_steps": 400000, "guidance": 1.0, "fid10k": 78.98, "inception_score": 19.0, "source": "curve"},
+   {"model": "T-B-3x4", "checkpoint": "T-B-3x4", "train_steps": 400000, "guidance": 1.0, "fid10k": 50.28, "inception_score": 31.1, "source": "curve"},
+   {"model": "C-B-3x4", "checkpoint": "C-B-3x4", "train_steps": 400000, "guidance": 1.0, "fid10k": 49.33, "inception_score": 32.9, "source": "curve"},
+   {"model": "HC-B-3x4", "checkpoint": "HC-B-3x4", "train_steps": 400000, "guidance": 1.0, "fid10k": 47.53, "inception_score": 35.8, "source": "curve"}
+  ]
+ },
+ "caption_values": {
+  "paper_item": "FID-50K values that appear in captions only",
+  "rows": [
+   {"model": "C-S-12x1", "checkpoint": "C-S-12x1", "train_steps": 400000, "guidance": 1.0, "fid50k": 54.0, "source": "caption", "where": "supplementary hourglass figure, panel (b)"},
+   {"model": "T-S-12x1", "checkpoint": "T-S-12x1", "train_steps": 400000, "guidance": 1.0, "fid50k": 60.0, "source": "caption", "where": "supplementary hourglass figure, panel (b)"},
+   {"model": "HT-H-3x4", "checkpoint": "HT-H-3x4", "train_steps": 800000, "guidance": 1.875, "fid50k": 4.89, "source": "caption", "where": "generation table"},
+   {"model": "HC-H-3x4", "checkpoint": "HC-H-3x4", "train_steps": 800000, "guidance": 2.0, "fid50k": 5.13, "inception_score": 321.9, "source": "caption", "where": "generation table"}
+  ]
+ }
+}
