@@ -1,4 +1,4 @@
-"""DINO v1 with weight-tied ConvNeXt or ViT-5; see docs/recurrent_cnn_dino.md.
+"""DINO v1 with weight-tied ConvNeXt or ViT-5.
 
 Recipe: https://github.com/facebookresearch/dino (Apache-2.0).
 This implementation uses optimizer-window centering for gradient accumulation.

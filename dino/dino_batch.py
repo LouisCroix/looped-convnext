@@ -1,6 +1,6 @@
 """A100 DINO memory estimates calibrated against the project's training logs.
 
-These are estimates, not allocation probes. See docs/recurrent_cnn_dino.md.
+These are estimates, not allocation probes.
 No CUDA initialization or model construction is required for a dry run.
 """
 import math

@@ -1,7 +1,7 @@
 # Why the receptive field should grow with looping
 
-This note gives the intuition behind the measurements of this package. It explains a trend. It does not derive the
-measured numbers; those are in `README.md` ("Reproducing the figures"), and only they say what the trained models do.
+This note explains the intuition behind the receptive field measurements in
+*ConvNets Beat Transformers in Parameter-Matched Looped Vision Models*.
 
 ## The picture
 
@@ -52,7 +52,7 @@ The features themselves need not be blurred, because learned kernels have mixed 
   not hold for others.
 - **With a peak at the centre, area and width part ways.** While much of the influence still sits on the centre cell, the
   half-mass area starts at one or a few cells. It can then grow faster than in proportion to T while the root mean squared
-  width hardly moves. This is why the README reports both kinds of number.
+  width hardly moves. The analysis therefore reports both measures.
 
 So for generic weights we expect the field to widen with each pass, with gains that tend to shrink. Once the reach covers
 the map, what grows is the weight of distant inputs, not the set of inputs that can be reached. This is an expectation, not
@@ -77,8 +77,7 @@ shared blocks do not give a narrower field than fresh ones.
 
 ## What the trained models show
 
-All values are in the tables of `README.md`: the smallest area that holds half of the gradient mass, and the centred square
-that does.
+We compare the smallest area that holds half of the gradient mass with the smallest centred square that holds half.
 
 - In stages 3 and 4 of the supervised and the DINO looped ConvNeXt, both areas grow with every pass. In stage 3 the gains
   get smaller from pass to pass.

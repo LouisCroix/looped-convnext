@@ -6,7 +6,8 @@ Writes per image  <name>_map.png   part colours, black outside the object mask (
                   <name>_mask.png  the object mask (not for the readouts without a mask)
 and once per run  contact_sheet.png  input, mask and map of every image; images outside the PCA fit are marked
                   summary.json       settings, share of variance, object share per image
-The method is described in README.md and in the docstrings of densepca/features.py and densepca/pca.py."""
+See ConvNets Beat Transformers in Parameter-Matched Looped Vision Models
+and the docstrings of densepca/features.py and densepca/pca.py for the method."""
 import argparse
 import json
 from pathlib import Path

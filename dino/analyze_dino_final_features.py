@@ -1,7 +1,6 @@
 """DINO class-mean PCA -> t-SNE and DINOv2-style final-patch assignment.
 
 Spatial readouts use the last pass of the selected stage; recurrent execution is unchanged.
-See docs/dino_final_features.md for paper conventions and explicit adaptations.
 """
 import argparse
 import os

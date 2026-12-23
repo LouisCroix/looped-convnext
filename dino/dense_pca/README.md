@@ -1,6 +1,6 @@
 # PCA pictures of dense features
 
-Code for the dense-feature figures of *Looped Convolutions Beat Looped Transformers for Vision*: an object mask and part
+Code for the dense-feature figures of *ConvNets Beat Transformers in Parameter-Matched Looped Vision Models*: an object mask and part
 colours for a set of images of similar objects, from the frozen features of the DINO-trained looped ConvNeXt (Atto, 3.4M
 parameters, four stages, each stage's shared blocks applied for 6 passes) and of the looped ViT (ViT-5 Tiny, 3.7M
 parameters, trained with 6 passes and read after the fifth). Nothing is trained, no labels are used, and the maps are not

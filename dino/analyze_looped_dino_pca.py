@@ -1,6 +1,6 @@
 """Offline, fixed-basis spatial PCA and recurrence diagnostics for DINO teachers.
 
-See docs/looped_dino_pca.md. No training forward or checkpoint is modified.
+No training forward or checkpoint is modified.
 """
 import argparse
 from contextlib import nullcontext

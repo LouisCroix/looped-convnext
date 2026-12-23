@@ -1,6 +1,6 @@
 # Receptive fields of looped networks
 
-Code for the receptive-field measurements of "Looped Convolutions Beat Looped Transformers for Vision". A looped network
+Code for the receptive-field measurements of "ConvNets Beat Transformers in Parameter-Matched Looped Vision Models". A looped network
 applies the same blocks several times. These scripts measure how wide an area of the input a feature depends on after each
 pass, in two kinds of model:
 
