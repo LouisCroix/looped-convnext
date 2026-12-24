@@ -4,7 +4,7 @@
 
 Chaohao Yang, Jin Hong Moon, and Anand Bhattad · Johns Hopkins University
 
-[Paper](https://arxiv.org/abs/2612.37755) · [Project website](https://looped-convnext.github.io/) · [PDF](https://looped-convnext.github.io/static/paper.pdf?v=89ab8193)
+[Paper](https://arxiv.org/abs/2612.37755) · [Project page](https://looped-convnext.github.io/) · [Model](https://huggingface.co/Looped-ConvNeXt/collections) · [PDF](https://looped-convnext.github.io/static/paper.pdf?v=89ab8193)
 
 Looped ConvNeXt reuses convolutional blocks across depth. At comparable parameter counts, it outperforms the looped Transformers we evaluate in image recognition, DINO self-supervision, and image generation. Sharing blocks reduces ConvNeXt V2-Tiny from 28.6M to 11.9M parameters at the same 4.46 GFLOPs per image.
 
@@ -22,8 +22,8 @@ Looped ConvNeXt reuses convolutional blocks across depth. At comparable paramete
 
 ## Code
 
-- [Recognition](recognition/): image classification and fine-tuning. README forthcoming.
-- [DINO](dino/): self-supervised learning and dense-feature analysis. README forthcoming.
+- [Recognition](recognition/README.md): image classification and fine-tuning.
+- [DINO](dino/README.md): self-supervised learning and dense-feature analysis.
 - [Generation](generation/README.md): setup, sampling, training, and evaluation.
 
 ## Citation
