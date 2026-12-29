@@ -38,6 +38,13 @@ from recurrent_cnn import (
     validate_conv_model,
     validate_stage_arrays,
 )
+from speedups import (
+    add_speed_arguments,
+    compile_with_preflight,
+    compiled_graphs,
+    enable_fast_grn,
+    resolve_speed_arguments,
+)
 
 
 LOG = logging.getLogger("recurrent_convnext_loop_eval")
@@ -147,6 +154,7 @@ def parse_args(argv: Optional[list[str]] = None):
         action="store_true",
         help="replace this sweep's existing JSON, CSV, and PNG instead of resuming",
     )
+    add_speed_arguments(parser)
     return parser.parse_args(argv)
 
 
@@ -524,6 +532,8 @@ def result_metadata(
         sweep.pop("fixed_stage_repeats")
         sweep.update(mode="all", stage="all", stages=list(range(1, sum(d > 0 for d in spec.stage_depths) + 1)),
                      training_stage_repeats=list(spec.training_stage_repeats))
+    # Default runs keep their metadata, and a sweep never mixes switch settings.
+    speed = {key: True for key in ("compile", "fast_grn") if getattr(args, key, False)}
     return {
         "format_version": RESULT_FORMAT_VERSION,
         "model_family": MODEL_FAMILY,
@@ -540,6 +550,7 @@ def result_metadata(
             "weights": "raw",
             "amp": args.amp,
             "amp_dtype": args.amp_dtype if args.amp else None,
+            **speed,
         },
     }
 
@@ -777,6 +788,7 @@ def run(args) -> None:
     checkpoint = load_official_checkpoint(checkpoint_path)
     mode = args.sweep_mode
     spec = checkpoint_spec(checkpoint, mode)
+    resolve_speed_arguments(args, convnext_version=spec.convnext_version)
     training_repeats = training_sweep_repeats(spec, mode)
     key = _record_key(mode)
     loader, data_root, val_size = create_validation_loader(args, spec)
@@ -823,6 +835,21 @@ def run(args) -> None:
     model = build_sweep_model(spec, weights, mode).to(args.device)
     model.eval()
     del weights
+    if args.compile:
+        summary = compile_with_preflight(
+            [model],
+            loader,
+            device=args.device,
+            autocast=lambda: _autocast(args),
+            image_size=spec.image_size,
+            fast_grn=args.fast_grn,
+            no_grad=torch.inference_mode,
+        )
+        graphs = compiled_graphs()
+        if _is_primary(args):
+            LOG.info(summary)
+    elif args.fast_grn:
+        enable_fast_grn(model)
     for repeats in pending:
         set_sweep_repeats(model, spec, repeats, mode)
         metrics = evaluate_model(args, model, loader)
@@ -847,6 +874,9 @@ def run(args) -> None:
                 metrics["elapsed_sec"],
             )
 
+    if args.compile and compiled_graphs() > graphs:
+        LOG.warning("Compiled %d more graphs during the sweep; expected none",
+                    compiled_graphs() - graphs)
     if _is_primary(args):
         best = max(records, key=lambda record: float(record["val_acc1"]))
         LOG.info(

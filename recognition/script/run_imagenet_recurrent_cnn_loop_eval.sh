@@ -29,6 +29,7 @@ AMP="${AMP:-1}"
 AMP_DTYPE="${AMP_DTYPE:-bfloat16}"
 LIMIT_VAL="${LIMIT_VAL:-0}"
 OVERWRITE="${OVERWRITE:-0}"
+FAST="${FAST:-0}"
 DRY_RUN="${DRY_RUN:-0}"
 
 cd "${PROJECT_ROOT}"
@@ -78,6 +79,10 @@ if [[ "${OVERWRITE}" != "0" && "${OVERWRITE}" != "1" ]]; then
     echo "OVERWRITE must be 0 or 1, got ${OVERWRITE}" >&2
     exit 1
 fi
+if [[ "${FAST}" != "0" && "${FAST}" != "1" ]]; then
+    echo "FAST must be 0 or 1, got ${FAST}" >&2
+    exit 1
+fi
 if [[ "${DRY_RUN}" != "0" && "${DRY_RUN}" != "1" ]]; then
     echo "DRY_RUN must be 0 or 1, got ${DRY_RUN}" >&2
     exit 1
@@ -109,6 +114,9 @@ else
 fi
 if [[ "${OVERWRITE}" == "1" ]]; then
     EVAL_ARGS+=(--overwrite)
+fi
+if [[ "${FAST}" == "1" ]]; then
+    EVAL_ARGS+=(--fast)
 fi
 
 COMMAND=("${PYTHON_BIN}" -m torch.distributed.run --standalone
