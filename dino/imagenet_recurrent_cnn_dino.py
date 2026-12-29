@@ -108,7 +108,7 @@ def export_architecture(a):
     return result
 
 
-RUNTIME_KEYS = set('gpu_memory_gb batch_size_source auto_batch_info defaults_profile data_root output_dir wandb_project wandb_name wandb_mode wandb_entity workers save_every log_every resume checkpoint eval_only dry_run smoke_test run_id knn_every knn_k knn_temperature knn_train_limit knn_val_limit query_chunk bank_chunk eval_batch_size'.split())
+RUNTIME_KEYS = set('gpu_memory_gb batch_size_source auto_batch_info defaults_profile data_root output_dir wandb_project wandb_name wandb_mode wandb_entity workers save_every log_every resume checkpoint eval_only dry_run smoke_test run_id knn_every knn_k knn_temperature knn_train_limit knn_val_limit query_chunk bank_chunk eval_batch_size compile'.split())
 
 
 def parse_args(argv=None):
@@ -151,6 +151,9 @@ def parse_args(argv=None):
     p.add_argument('--attention-backend', choices=('sdpa', 'eager'), default='sdpa')
     p.add_argument('--grad-checkpointing', action=argparse.BooleanOptionalAction, default=False)
     p.add_argument('--defaults-profile', choices=('python', 'shell'), default='python', help=argparse.SUPPRESS)
+    p.add_argument('--compile', action=argparse.BooleanOptionalAction, default=False,
+                   help='compile the ConvNeXt blocks with torch.compile; needs a C++ compiler; '
+                        'with bfloat16 and float32, results differ only by rounding')
     p.set_defaults(dynamic_input=True)
     initial = p.parse_args(argv)
     if initial.defaults_profile == 'shell':
@@ -215,6 +218,8 @@ def resolve_config(a, world):
         sizes = [a.global_size] + ([a.local_size] if a.local_crops else [])
         if any(size < 16 or size % 16 for size in sizes):
             raise ValueError('ViT crop sizes must be positive multiples of 16')
+    if a.compile and a.model_type == 'vit':
+        raise ValueError('--compile supports ConvNeXt only')
     if not 0 <= a.drop_path_rate < 1:
         raise ValueError('drop_path_rate must be in [0,1)')
     if not 0 < a.blur_sigma[0] <= a.blur_sigma[1]:
@@ -529,6 +534,81 @@ def seed_worker(_):
     np.random.seed(seed)
 
 
+def knn_batch_sizes(a, datasets, rank):
+    """Sizes of the kNN batches of this rank; the last batch of a split is usually shorter."""
+    counts = [len(range(rank, len(dataset), a.world_size)) for dataset in datasets]
+    return sorted({size for n in counts for size in (min(n, a.eval_batch_size), n % a.eval_batch_size)} - {0})
+
+
+def compile_backbones(a, device, teacher, student=None, knn_sizes=()):
+    """Compile the backbones in place and build every graph of the run, on random images.
+
+    Weights, gradients and random generators are left as they were. If this fails on any
+    rank, every rank raises.
+    """
+    state, error, summary = rng_state(), None, ''
+    try:
+        summary = build_graphs(a, device, teacher, student, knn_sizes)
+    except Exception as exc:
+        error = exc
+    restore_rng(state)
+    messages = [error and f'{type(error).__name__}: {error}']
+    if dist.is_initialized():
+        messages *= dist.get_world_size()
+        dist.all_gather_object(messages, messages[0])
+    if any(messages):
+        raise RuntimeError('--compile failed before the first batch\n' + '\n'.join(
+            f'rank {rank}: {message}' for rank, message in enumerate(messages) if message)) from error
+    if not dist.is_initialized() or dist.get_rank() == 0:
+        print(summary, flush=True)
+
+
+def build_graphs(a, device, teacher, student, knn_sizes):
+    from speedups import compile_model, compiled_graphs, configure_compiler  # only runs with --compile need it
+
+    compiler = configure_compiler()
+    crops, images = [], []
+    if student is not None:
+        sizes = [a.global_size] * 2 + [a.local_size] * a.local_crops
+        crops = [torch.randn(a.batch_size, 3, size, size, device=device) for size in sizes]
+    if knn_sizes:
+        images = torch.randn(max(knn_sizes), 3, 224, 224, device=device)
+
+    def outputs(train):
+        torch.manual_seed(a.seed)  # the same DropPath masks for the original and the compiled blocks
+        with autocast(a, device):
+            with torch.no_grad():
+                result = [backbone_features(teacher.backbone, images[:size]) for size in knn_sizes]
+                if student is not None:
+                    result.append(teacher(crops[:2]))
+            if student is not None:
+                with torch.set_grad_enabled(train):
+                    result.append(student(crops))
+        if train and student is not None:
+            result[-1].sum().backward()
+            student.zero_grad(set_to_none=True)
+        # Groups to compare: kNN features, teacher logits, student logits of global and of local crops.
+        groups = [torch.cat(result[:len(knn_sizes)])] if knn_sizes else []
+        if student is not None:
+            groups += [result[-2], *result[-1].detach().tensor_split([2 * a.batch_size])]
+        return [group.float() for group in groups if len(group)]
+
+    start, graphs = time.monotonic(), compiled_graphs()
+    expected = outputs(train=False)
+    for model in filter(None, (teacher, student)):
+        compile_model(model.backbone)
+    # The median over the images: rounding in half precision can move a single image much further.
+    difference = max(((x - y).norm(dim=1) / y.norm(dim=1)).median().item() for x, y in zip(outputs(train=True), expected))
+    graphs = compiled_graphs() - graphs
+    # Rounding gives about 3e-5 in float32 and up to 0.05 in half precision.
+    if not difference < (.001 if a.amp_dtype == 'float32' else .1):
+        raise RuntimeError(f'compiled and original outputs differ by {difference:.2g}')
+    if not compiled_graphs():
+        raise RuntimeError('nothing was compiled; is TORCH_COMPILE_DISABLE or TORCHDYNAMO_DISABLE set?')
+    return (f'Compiled {graphs} graphs in {time.monotonic() - start:.0f} s; '
+            f'median relative output difference from the original {difference:.1e}; compiler={compiler}')
+
+
 def train_epoch(a, student, teacher, criterion, optimizer, scaler, loader, epoch, device, index, successful):
     student.train()
     teacher.eval()
@@ -805,7 +885,10 @@ def run(a):
               f'block_applications={getattr(raw.backbone, "block_applications", "unknown")}', flush=True)
     if a.eval_only:
         teacher.load_state_dict(checkpoint['teacher'])
-        result = evaluate_knn(a, teacher, device, rank)
+        datasets = knn_datasets(a)
+        if a.compile:
+            compile_backbones(a, device, teacher, knn_sizes=knn_batch_sizes(a, datasets, rank))
+        result = evaluate_knn(a, teacher, device, rank, datasets)
         if rank == 0:
             print(json.dumps(result))
             (output / 'knn.json').write_text(json.dumps(result, indent=2))
@@ -836,6 +919,13 @@ def run(a):
         epoch_start, index, successful = checkpoint['epoch'], checkpoint['schedule_index'], checkpoint['successful_updates']
         best = checkpoint['best_knn']
         restore_rng(checkpoint['rng'][rank])
+    datasets = None
+    if a.compile:
+        from speedups import compiled_graphs
+        if a.knn_every:
+            datasets = knn_datasets(a)
+        compile_backbones(a, device, teacher, raw, knn_batch_sizes(a, datasets, rank) if datasets else ())
+        graphs = compiled_graphs()
     tracker = None
     before_logging = rng_state()
     if rank == 0:
@@ -860,9 +950,12 @@ def run(a):
         metrics['epoch'] = epoch
         improved = False
         if a.knn_every and ((epoch + 1) % a.knn_every == 0 or epoch + 1 == a.epochs):
-            metrics['knn'] = evaluate_knn(a, teacher, device, rank)
+            metrics['knn'] = evaluate_knn(a, teacher, device, rank, datasets)
             improved = metrics['knn']['top1'] > best
             best = max(best, metrics['knn']['top1'])
+        if a.compile and compiled_graphs() > graphs:
+            print(f'rank {rank}: compiled {compiled_graphs() - graphs} more graphs in epoch {epoch}; expected none', flush=True)
+            graphs = compiled_graphs()
         states = [None] * world
         if dist.is_initialized():
             dist.all_gather_object(states, rng_state())

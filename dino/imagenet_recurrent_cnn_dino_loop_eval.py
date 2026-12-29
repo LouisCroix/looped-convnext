@@ -36,7 +36,12 @@ def parse_args(argv=None):
     parser.add_argument('--query-chunk', type=int, default=256)
     parser.add_argument('--bank-chunk', type=int, default=16384)
     parser.add_argument('--overwrite', action='store_true')
+    parser.add_argument('--compile', action='store_true',
+                        help='compile the ConvNeXt blocks with torch.compile; needs a C++ compiler; '
+                             'results differ only by rounding')
     args = parser.parse_args(argv)
+    if args.compile and args.sweep_mode == 'vit':
+        parser.error('--compile supports ConvNeXt only')
     if min(args.eval_batch_size, args.knn_k, args.query_chunk, args.bank_chunk) < 1:
         parser.error('batch size, k and chunk sizes must be positive')
     if min(args.workers, args.knn_train_limit, args.knn_val_limit) < 0:
@@ -83,12 +88,14 @@ def build_teacher(path, mode):
 
 
 def sweep_metadata(args, source, mode, architecture, counts):
+    # Only named when on: sweeps without it keep their metadata, and one sweep never mixes both.
+    compiled = dict(compile=True) if getattr(args, 'compile', False) else {}
     return dict(checkpoint=source, data_root=str(args.data_root.resolve()), sweep_mode=mode,
                     **architecture, repeat_counts=counts,
                     seed=args.seed, k=args.knn_k, temperature=args.knn_temperature,
                     train_limit=args.knn_train_limit, val_limit=args.knn_val_limit,
                     amp_dtype=args.amp_dtype, device=args.device, world_size=args.world_size,
-                    batch_size=args.eval_batch_size, query_chunk=args.query_chunk, bank_chunk=args.bank_chunk)
+                    batch_size=args.eval_batch_size, query_chunk=args.query_chunk, bank_chunk=args.bank_chunk, **compiled)
 
 
 def save_sweep(base, records, metadata, training, mode, stage_fields):
@@ -144,6 +151,11 @@ def run(args, device):
         if datasets is None:
             teacher.to(device)
             datasets = dino.knn_datasets(args)
+            if args.compile:
+                from speedups import compiled_graphs
+                loop.set_sweep_repeats(teacher.backbone, spec, training, mode)
+                dino.compile_backbones(args, device, teacher, knn_sizes=dino.knn_batch_sizes(args, datasets, args.rank))
+                graphs = compiled_graphs()
         if mode == 'vit':
             vit_loop.set_eval_repeats(teacher.backbone, spec, repeats)
             stage_counts = {}
@@ -161,6 +173,8 @@ def run(args, device):
         loop._primary_call(args, save)
         if args.rank == 0:
             print(json.dumps(record), flush=True)
+    if args.compile and datasets is not None and compiled_graphs() > graphs:
+        print(f'rank {args.rank}: compiled {compiled_graphs() - graphs} more graphs during the sweep; expected none', flush=True)
     if datasets is None:
         loop._primary_call(args, save)
     if args.rank == 0:

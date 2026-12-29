@@ -34,6 +34,7 @@ KNN_TEMPERATURE="${KNN_TEMPERATURE:-0.07}"
 QUERY_CHUNK="${QUERY_CHUNK:-256}"
 BANK_CHUNK="${BANK_CHUNK:-16384}"
 OVERWRITE="${OVERWRITE:-0}"
+COMPILE="${COMPILE:-0}"
 DRY_RUN="${DRY_RUN:-0}"
 
 cd "${PROJECT_ROOT}"
@@ -83,6 +84,10 @@ if [[ "${OVERWRITE}" != "0" && "${OVERWRITE}" != "1" ]]; then
     echo "OVERWRITE must be 0 or 1, got ${OVERWRITE}" >&2
     exit 1
 fi
+if [[ "${COMPILE}" != "0" && "${COMPILE}" != "1" ]]; then
+    echo "COMPILE must be 0 or 1, got ${COMPILE}" >&2
+    exit 1
+fi
 if [[ "${DRY_RUN}" != "0" && "${DRY_RUN}" != "1" ]]; then
     echo "DRY_RUN must be 0 or 1, got ${DRY_RUN}" >&2
     exit 1
@@ -118,6 +123,9 @@ else
 fi
 if [[ "${OVERWRITE}" == "1" ]]; then
     EVAL_ARGS+=(--overwrite)
+fi
+if [[ "${COMPILE}" == "1" ]]; then
+    EVAL_ARGS+=(--compile)
 fi
 
 COMMAND=("${PYTHON_BIN}" -m torch.distributed.run --standalone
