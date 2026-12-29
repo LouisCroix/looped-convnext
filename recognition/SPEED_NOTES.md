@@ -9,7 +9,7 @@ Options of `imagenet_recurrent_cnn_official.py` (training) and `imagenet_recurre
 | `--joint-validation` | scores raw and EMA weights in one pass over the validation set; training only | identical |
 | `--fast` | all of the above; `--fast --no-compile` leaves one out | equal up to rounding |
 
-The launchers turn on `--fast` with `FAST=1`. The other scripts in this repository do not have these options.
+The launchers turn on `--fast` with `FAST=1`. The DINO trainer and its loop evaluation, and `sample.py` and `train.py` in `generation/generation/`, have a `--compile` option of their own; see their READMEs. No other script in this repository has these options.
 
 ## Why the default is slow
 
