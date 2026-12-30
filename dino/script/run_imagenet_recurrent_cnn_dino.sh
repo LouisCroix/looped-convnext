@@ -34,7 +34,7 @@ EVAL_ONLY="${EVAL_ONLY:-0}"
 SMOKE_TEST="${SMOKE_TEST:-0}"           # 1: Python overrides settings with a small model and dataset configuration
 DRY_RUN="${DRY_RUN:-0}"
 REQUIRE_CUDA="${REQUIRE_CUDA:-1}"
-COMPILE="${COMPILE:-}"                 # 1: torch.compile for faster ConvNeXt training or evaluation; needs a C++ compiler
+COMPILE="${COMPILE:-}"                 # Empty: torch.compile for ConvNeXt on GPUs if it can be set up; 1: --compile; 0: --no-compile, the original code
 
 # Backbone selection; ConvNeXt-specific settings below are ignored for ViT.
 MODEL_TYPE="${MODEL_TYPE:-vit}"       # conv / vit

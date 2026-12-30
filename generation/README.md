@@ -47,8 +47,6 @@ python generation/sample.py --model HC-H-3x4 --cfg 1.75 \
     --sampler sde --steps 250 --n 50000 --npz out/hc.npz
 ```
 
-Add `--compile` to speed up a long sampling job. It uses `torch.compile` for the network and the VAE decoder and spends about a minute at the start. Preliminary measurements on one RTX A5000 (batch 250, guidance 1.75, bfloat16, PyTorch 2.14.1): a sampling step was 1.6× faster for `HC-H-3x4`, 1.9× for `HC-B-3x4`, 1.3× for `C-H-3x4` and 1.8× for `HT-H-3x4`, and the network needed less than half the peak memory. Decoding was 1.4× faster, or 2.1× with `--vae_bf16`.
-
-Compiled samples differ from the default ones by rounding. [test_compile.py](generation/tests/test_compile.py) checks the option.
+Faster sampling is on by default on GPUs for such jobs; `--no-compile` gives the original code path. The network and the VAE decoder are compiled before the first sample, which made a sampling step 1.3× to 1.9× faster on one RTX A5000; samples differ by rounding. See [the notes](../recognition/SPEED_NOTES.md#sampling).
 
 Evaluate `out/hc.npz` with the ADM evaluator and `VIRTUAL_imagenet256_labeled.npz`. For the training curves and early exits, we use [fid.py](generation/tools/fid.py) with 10,000 samples and a 50-step ODE sampler.

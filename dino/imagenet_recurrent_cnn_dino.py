@@ -15,6 +15,7 @@ from pathlib import Path
 import random
 import re
 import signal
+import textwrap
 import time
 import uuid
 
@@ -33,6 +34,7 @@ from imagenet_data import NumericImageFolder
 from dino_batch import select_batch_size
 from recurrent_cnn import (RecurrentCNN, validate_stage_arrays,
                            validate_conv_model, validate_convnext_version)
+from speedups import compile_model, compiled_graphs, configure_compiler, restore_original_code
 
 FORMAT = 'recurrent_convnext_dino_v1'
 STOP = False
@@ -111,6 +113,22 @@ def export_architecture(a):
 RUNTIME_KEYS = set('gpu_memory_gb batch_size_source auto_batch_info defaults_profile data_root output_dir wandb_project wandb_name wandb_mode wandb_entity workers save_every log_every resume checkpoint eval_only dry_run smoke_test run_id knn_every knn_k knn_temperature knn_train_limit knn_val_limit query_chunk bank_chunk eval_batch_size compile'.split())
 
 
+def add_compile_argument(parser):
+    parser.add_argument('--compile', action=argparse.BooleanOptionalAction, default=None,
+                        help='compile the ConvNeXt blocks with torch.compile; needs a C++ compiler; with bfloat16 and '
+                             'float32, results differ only by rounding. Default: on for a ConvNeXt on a CUDA device, '
+                             'falling back to the original code with a warning if that cannot be set up; '
+                             'with --compile, such a failure stops')
+
+
+def resolve_compile(a, cuda, convnext):
+    """Replace an unset --compile by its default. Returns whether a failure may fall back to the original code."""
+    unset = a.compile is None
+    if unset:
+        a.compile = cuda and convnext
+    return unset
+
+
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     def add(name, default, typ=None):
@@ -151,9 +169,7 @@ def parse_args(argv=None):
     p.add_argument('--attention-backend', choices=('sdpa', 'eager'), default='sdpa')
     p.add_argument('--grad-checkpointing', action=argparse.BooleanOptionalAction, default=False)
     p.add_argument('--defaults-profile', choices=('python', 'shell'), default='python', help=argparse.SUPPRESS)
-    p.add_argument('--compile', action=argparse.BooleanOptionalAction, default=False,
-                   help='compile the ConvNeXt blocks with torch.compile; needs a C++ compiler; '
-                        'with bfloat16 and float32, results differ only by rounding')
+    add_compile_argument(p)
     p.set_defaults(dynamic_input=True)
     initial = p.parse_args(argv)
     if initial.defaults_profile == 'shell':
@@ -540,11 +556,12 @@ def knn_batch_sizes(a, datasets, rank):
     return sorted({size for n in counts for size in (min(n, a.eval_batch_size), n % a.eval_batch_size)} - {0})
 
 
-def compile_backbones(a, device, teacher, student=None, knn_sizes=()):
+def compile_backbones(a, device, teacher, student=None, knn_sizes=(), fall_back=False):
     """Compile the backbones in place and build every graph of the run, on random images.
 
     Weights, gradients and random generators are left as they were. If this fails on any
-    rank, every rank raises.
+    rank, every rank raises or, with fall_back, returns to the original code and sets
+    a.compile to False.
     """
     state, error, summary = rng_state(), None, ''
     try:
@@ -557,15 +574,23 @@ def compile_backbones(a, device, teacher, student=None, knn_sizes=()):
         messages *= dist.get_world_size()
         dist.all_gather_object(messages, messages[0])
     if any(messages):
-        raise RuntimeError('--compile failed before the first batch\n' + '\n'.join(
-            f'rank {rank}: {message}' for rank, message in enumerate(messages) if message)) from error
+        reason = '--compile failed before the first batch\n' + '\n'.join(
+            f'rank {rank}: {message}' for rank, message in enumerate(messages) if message)
+        if not fall_back:
+            raise RuntimeError(reason) from error
+        error = None  # its traceback holds the images
+        a.compile = False
+        models = [model for model in (teacher, student) if model is not None]
+        for model in models:
+            model.zero_grad(set_to_none=True)
+        restore_original_code([model.backbone for model in models])
+        summary = ('WARNING: Running the original, slower code, because compilation could not be set up '
+                   '(--no-compile skips the attempt, --compile stops instead): ' + textwrap.shorten(reason, 1000))
     if not dist.is_initialized() or dist.get_rank() == 0:
         print(summary, flush=True)
 
 
 def build_graphs(a, device, teacher, student, knn_sizes):
-    from speedups import compile_model, compiled_graphs, configure_compiler  # only runs with --compile need it
-
     compiler = configure_compiler()
     crops, images = [], []
     if student is not None:
@@ -849,6 +874,7 @@ def run(a):
         print(json.dumps(vars(a), indent=2))
         return
     device = torch.device('cuda', local) if torch.cuda.is_available() else torch.device('cpu')
+    fall_back = resolve_compile(a, cuda=device.type == 'cuda', convnext=a.model_type == 'conv')
     if device.type == 'cpu' and a.amp_dtype == 'float16':
         raise ValueError('CPU execution requires --amp-dtype float32 or bfloat16')
     if device.type == 'cuda':
@@ -887,7 +913,9 @@ def run(a):
         teacher.load_state_dict(checkpoint['teacher'])
         datasets = knn_datasets(a)
         if a.compile:
-            compile_backbones(a, device, teacher, knn_sizes=knn_batch_sizes(a, datasets, rank))
+            compile_backbones(a, device, teacher, knn_sizes=knn_batch_sizes(a, datasets, rank), fall_back=fall_back)
+        if rank == 0:
+            print(f'compile={a.compile}', flush=True)
         result = evaluate_knn(a, teacher, device, rank, datasets)
         if rank == 0:
             print(json.dumps(result))
@@ -921,10 +949,9 @@ def run(a):
         restore_rng(checkpoint['rng'][rank])
     datasets = None
     if a.compile:
-        from speedups import compiled_graphs
         if a.knn_every:
             datasets = knn_datasets(a)
-        compile_backbones(a, device, teacher, raw, knn_batch_sizes(a, datasets, rank) if datasets else ())
+        compile_backbones(a, device, teacher, raw, knn_batch_sizes(a, datasets, rank) if datasets else (), fall_back)
         graphs = compiled_graphs()
     tracker = None
     before_logging = rng_state()

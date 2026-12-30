@@ -15,6 +15,7 @@ import imagenet_recurrent_cnn_dino as dino
 import imagenet_recurrent_cnn_loop_eval as loop
 import imagenet_recurrent_vit_loop_eval as vit_loop
 from recurrent_cnn import validate_stage_arrays
+from speedups import compiled_graphs
 
 
 def parse_args(argv=None):
@@ -36,9 +37,7 @@ def parse_args(argv=None):
     parser.add_argument('--query-chunk', type=int, default=256)
     parser.add_argument('--bank-chunk', type=int, default=16384)
     parser.add_argument('--overwrite', action='store_true')
-    parser.add_argument('--compile', action='store_true',
-                        help='compile the ConvNeXt blocks with torch.compile; needs a C++ compiler; '
-                             'results differ only by rounding')
+    dino.add_compile_argument(parser)
     args = parser.parse_args(argv)
     if args.compile and args.sweep_mode == 'vit':
         parser.error('--compile supports ConvNeXt only')
@@ -111,6 +110,7 @@ def save_sweep(base, records, metadata, training, mode, stage_fields):
 
 def run(args, device):
     mode = args.sweep_mode
+    fall_back = dino.resolve_compile(args, cuda=device.type == 'cuda', convnext=mode != 'vit')
     teacher, spec, source, seed = build_teacher(args.checkpoint, mode)
     if args.seed is None:
         args.seed = seed
@@ -132,13 +132,25 @@ def run(args, device):
     def resume():
         args.output_dir.mkdir(parents=True, exist_ok=True)
         if args.overwrite or not result_path.exists():
-            return []
+            return [], False
         saved = json.loads(result_path.read_text())
+        # By default, a sweep that was made with the original code stays with it.
+        original = args.compile and fall_back and 'compile' not in saved['metadata']
+        if original:
+            del metadata['compile']
         if saved['metadata'] != metadata:
-            raise ValueError('Checkpoint or evaluation settings changed. Use --overwrite or a new output directory.')
-        return saved['records']
+            hint = ', or --no-compile (COMPILE=0) to continue a sweep of the original code' if 'compile' in metadata else ''
+            raise ValueError('Checkpoint or evaluation settings changed. '
+                             f'Use --overwrite or a new output directory{hint}.')
+        return saved['records'], original
 
-    records = loop._primary_call(args, resume)
+    records, original = loop._primary_call(args, resume)
+    if original:
+        args.compile = False
+        metadata.pop('compile', None)  # on the other ranks too
+        if args.rank == 0:
+            print('This sweep was made with the original code, so it continues with it; '
+                  '--overwrite or a new output directory starts one with compiled code', flush=True)
     completed = {r['repeats'] for r in records}
 
     def save():
@@ -152,10 +164,17 @@ def run(args, device):
             teacher.to(device)
             datasets = dino.knn_datasets(args)
             if args.compile:
-                from speedups import compiled_graphs
                 loop.set_sweep_repeats(teacher.backbone, spec, training, mode)
-                dino.compile_backbones(args, device, teacher, knn_sizes=dino.knn_batch_sizes(args, datasets, args.rank))
+                dino.compile_backbones(args, device, teacher, knn_sizes=dino.knn_batch_sizes(args, datasets, args.rank),
+                                       fall_back=fall_back)
+                if not args.compile:  # it fell back
+                    if records:
+                        raise RuntimeError('This sweep was started with compiled code, which could not be set up now; '
+                                           'use --no-compile with --overwrite or a new output directory')
+                    del metadata['compile']
                 graphs = compiled_graphs()
+            if args.rank == 0:
+                print(f'compile={args.compile}', flush=True)
         if mode == 'vit':
             vit_loop.set_eval_repeats(teacher.backbone, spec, repeats)
             stage_counts = {}

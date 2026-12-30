@@ -54,10 +54,11 @@ from recurrent_cnn import (
 )
 from speedups import (
     add_speed_arguments,
-    compile_with_preflight,
+    compile_or_fall_back,
     compiled_graphs,
     enable_fast_grn,
     resolve_speed_arguments,
+    speed_settings,
 )
 
 
@@ -238,9 +239,6 @@ def parse_args(argv: Optional[list[str]] = None):
             args.epochs == OFFICIAL_RECIPE["epochs"]
             and args.warmup_epochs == OFFICIAL_RECIPE["warmup_epochs"]
         )
-    resolve_speed_arguments(args, convnext_version=args.convnext_version)
-    if args.joint_validation is None:
-        args.joint_validation = args.fast
     return args
 
 
@@ -996,6 +994,9 @@ def run(args) -> None:
     setup_logging_once()
     install_signal_handlers()
     args.device = init_distributed_device(args)
+    speed_fallback = resolve_speed_arguments(
+        args, convnext_version=args.convnext_version, cuda=args.device.type == "cuda"
+    )
     if args.device.type == "cuda":
         torch.backends.cuda.matmul.allow_tf32 = True
         torch.backends.cudnn.benchmark = True
@@ -1159,21 +1160,27 @@ def run(args) -> None:
 
     graphs = 0
     if args.compile:
-        summary = compile_with_preflight(
+        compile_or_fall_back(
+            args,
+            speed_fallback,
             [model, model_ema.module],
             val_loader,
+            log=LOG,
             device=args.device,
             autocast=lambda: _autocast(args),
             image_size=args.image_size,
             train_batch_size=args.batch_size,
-            fast_grn=args.fast_grn,
         )
         graphs = compiled_graphs()
-        if is_primary(args):
-            LOG.info(summary)
-    elif args.fast_grn:
+        if not args.compile:  # it fell back
+            config["training"].update(speed_settings(args))
+            if is_primary(args):
+                atomic_json_save(config, output_dir / "config.json")
+    if args.fast_grn and not args.compile:
         enable_fast_grn(model)
         enable_fast_grn(model_ema.module)
+    if is_primary(args):
+        LOG.info("speed switches: %s", speed_settings(args))
 
     if args.distributed:
         model = DDP(

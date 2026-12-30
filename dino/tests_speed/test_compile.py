@@ -1,10 +1,10 @@
 #!/usr/bin/env python
-"""--compile in DINO pretraining and kNN evaluation, through the real command lines on a CPU.
+"""--compile and --no-compile in DINO pretraining and kNN evaluation, through the real command lines on a CPU.
 
     python dino/tests_speed/test_compile.py
 
 Uses random pictures and a tiny model. The first run compiles for a few minutes; later runs use the
-compiler's cache. REFERENCE_REPO=/path/to/checkout also compares runs without --compile bit for bit
+compiler's cache. REFERENCE_REPO=/path/to/checkout also compares runs with --no-compile bit for bit
 with that checkout of the original code, and resumes across the two.
 """
 import json
@@ -31,10 +31,29 @@ MODEL = '''--conv-model a --arr1 1,2,0,0 --arr2 2,2,0,0 --drop-path-rate 0.5 --h
 # 10 and 5 images in batches of 4: batch sizes 4, 2 and 1.
 KNN = '--eval-batch-size 4 --knn-k 3 --knn-train-limit 10 --knn-val-limit 5 --workers 0'.split()
 RUN_SPECIFIC = {'output_dir', 'run_id', 'resume', 'images_per_second', 'elapsed_sec', 'compile'}
+# Runs a script on the CPU with the default of a CUDA device. On FAILING_RANK, the set-up fails after everything was compiled.
+AS_ON_CUDA = f"""import importlib, os, sys
+sys.path.insert(0, {str(DINO)!r})
+import imagenet_recurrent_cnn_dino as dino
+resolve, build = dino.resolve_compile, dino.build_graphs
+dino.resolve_compile = lambda a, cuda, convnext: resolve(a, True, convnext)
+def build_and_fail(*args):
+    build(*args)
+    raise RuntimeError('simulated failure')
+if os.environ.get('RANK', '0') == os.environ.get('FAILING_RANK'):
+    dino.build_graphs = build_and_fail
+importlib.import_module(sys.argv[1]).main(sys.argv[2:])
+"""
+FALL_BACK = 'WARNING: Running the original, slower code'
 
 
-def execute(script, *args, code=DINO, processes=1, env=None, error=None):
+def execute(script, *args, code=DINO, processes=1, env=None, error=None, as_on_cuda=False, failing_rank=None):
     """Run a script; return its output. error: text of the failure that is expected."""
+    if as_on_cuda:
+        code, script, args = DATA.parent, 'as_on_cuda.py', (Path(script).stem, *args)
+        (code / script).write_text(AS_ON_CUDA)
+    if failing_rank is not None:
+        env = {**(env or {}), 'FAILING_RANK': str(failing_rank)}
     command = [sys.executable]
     if processes > 1:
         command += ['-m', 'torch.distributed.run', '--standalone', '--local-addr=127.0.0.1', f'--nproc-per-node={processes}']
@@ -44,6 +63,7 @@ def execute(script, *args, code=DINO, processes=1, env=None, error=None):
     if error is None:
         assert result.returncode == 0, result.stdout[-3000:]
         assert 'more graphs' not in result.stdout, result.stdout[-3000:]
+        assert result.stdout.count(FALL_BACK) == (failing_rank is not None), result.stdout[-3000:]
     else:
         assert result.returncode != 0 and error in result.stdout, result.stdout[-3000:]
     return result.stdout
@@ -123,18 +143,82 @@ def name(run):
     return run.parent.name, run.name.rsplit('-', 1)[0]
 
 
-def test_default_is_identical_to_reference(folder):
+def recorded_option(run):
+    """The option in config.json and in the last checkpoint."""
+    values = {json.loads((run / 'config.json').read_text())['compile'], load(run / 'checkpoint_latest.pth')['config']['compile']}
+    assert len(values) == 1, values
+    return values.pop()
+
+
+def test_when_to_compile(folder):
+    from imagenet_recurrent_cnn_dino import parse_args, resolve_compile
+    import imagenet_recurrent_cnn_dino_loop_eval as sweep
+    for parse, options in ((parse_args, []), (sweep.parse_args, ['--checkpoint', 'c', '--data-root', 'd'])):
+        for option, expected in ((None, None), ('--compile', True), ('--no-compile', False)):
+            for cuda in (True, False):
+                for convnext in (True, False):
+                    a = parse(options + ([option] if option else []))
+                    assert a.compile is expected
+                    assert resolve_compile(a, cuda, convnext) is (option is None)
+                    assert a.compile is (cuda and convnext if option is None else expected)
+
+
+def test_no_compile_is_identical_to_reference(folder):
     if REFERENCE is None:
         return 'skipped, set REFERENCE_REPO'
     for processes in (1, 2):
-        mine = train(folder / f'mine{processes}', processes=processes)[0]
+        mine = train(folder / f'mine{processes}', '--no-compile', processes=processes)[0]
         reference = train(folder / f'reference{processes}', processes=processes, code=REFERENCE)[0]
         assert name(mine) == name(reference)
         compare(contents(reference), contents(mine))
     reference = contents(folder.glob('reference1/*/*').__next__())
     mine = folder.glob('mine1/*/*').__next__()
     compare(reference, contents(resume(mine, folder / 'by_reference', code=REFERENCE)))
-    compare(reference, contents(resume(folder.glob('reference1/*/*').__next__(), folder / 'by_mine')))
+    compare(reference, contents(resume(folder.glob('reference1/*/*').__next__(), folder / 'by_mine', '--no-compile')))
+
+
+def test_default_without_cuda_is_no_compile(folder):
+    off, default = (train(folder / kind, *args)[0] for kind, args in (('off', ['--no-compile']), ('default', [])))
+    compare(contents(off), contents(default))
+    assert not recorded_option(off) and not recorded_option(default)
+
+
+def test_default_with_cuda(folder):
+    """Compiled like with --compile. If one of two processes fails, both continue with the original code."""
+    if not HAS_COMPILER:
+        return 'skipped, no C++ compiler'
+    off = train(folder / 'off', '--no-compile', processes=2)[0]
+    compiled = train(folder / 'compiled', '--compile', processes=2)[0]
+    default = train(folder / 'default', processes=2, as_on_cuda=True)[0]
+    compare(contents(compiled), contents(default))
+    assert recorded_option(compiled) and recorded_option(default)
+    fallen_back = train(folder / 'fallen_back', processes=2, as_on_cuda=True, failing_rank=1)[0]
+    compare(contents(off), contents(fallen_back))
+    assert not recorded_option(fallen_back) and name(off) == name(fallen_back)
+    train(folder / 'stopped', '--compile', processes=2, as_on_cuda=True, failing_rank=1, error='rank 1: RuntimeError: simulated failure')
+    # Other reasons.
+    no_compiler = train(folder / 'no_compiler', as_on_cuda=True, failing_rank=0, env={'CXX': 'no-such-compiler'})
+    disabled = train(folder / 'disabled', as_on_cuda=True, failing_rank=0, env={'TORCHDYNAMO_DISABLE': '1'})
+    assert 'needs a C++ compiler' in no_compiler[1] and 'nothing was compiled' in disabled[1]
+    compare(contents(no_compiler[0]), contents(disabled[0]))
+
+
+def test_launchers_pass_the_option(folder):
+    checkpoint = folder / 'empty.pth'
+    checkpoint.touch()
+    environment = {**os.environ, 'DRY_RUN': '1', 'PYTHON_BIN': sys.executable, 'DATA_ROOT': str(DATA), 'CHECKPOINT': str(checkpoint)}
+    environment.pop('COMPILE', None)
+    for launcher, settings in (('run_imagenet_recurrent_cnn_dino.sh', {'MODEL_TYPE': 'conv', 'CHECKPOINT': ''}),
+                               ('run_imagenet_recurrent_cnn_dino_loop_eval.sh', {})):
+        for value, expected in ((None, []), ('', []), ('1', ['--compile']), ('0', ['--no-compile']), ('2', None)):
+            result = subprocess.run(['bash', str(DINO / 'script' / launcher)], capture_output=True, text=True,
+                                    env={**environment, **settings, **({} if value is None else {'COMPILE': value})})
+            if expected is None:
+                assert result.returncode and 'COMPILE must be 0' in result.stderr, result.stderr
+            else:
+                assert result.returncode == 0, result.stderr
+                command = result.stdout.splitlines()[0].split()
+                assert [word for word in command if word.endswith('compile')] == expected, command
 
 
 def test_compiled_training(folder):
@@ -151,7 +235,7 @@ def test_compiled_training(folder):
         compare(contents(eager)['checkpoint_latest.pth']['rng'], contents(compiled)['checkpoint_latest.pth']['rng'])
     eager, compiled = (next(folder.glob(f'{kind}_float32/*/*')) for kind in ('eager', 'compiled'))
     compare(contents(eager), contents(resume(eager, folder / 'a', '--compile')), 1e-2)
-    compare(contents(compiled), contents(resume(compiled, folder / 'b')), 1e-2)
+    compare(contents(compiled), contents(resume(compiled, folder / 'b', '--no-compile')), 1e-2)
     if REFERENCE is not None:
         compare(contents(compiled), contents(resume(compiled, folder / 'c', code=REFERENCE)), 1e-2)
     return 'ok, ' + summary.split('; compiler')[0]
@@ -173,9 +257,10 @@ def test_two_processes(folder):
 def test_knn_evaluation(folder):
     checkpoint = train(folder / 'run')[0] / 'checkpoint_latest.pth'
 
-    def evaluate(out, *args):
+    def evaluate(out, *args, **options):
         execute('imagenet_recurrent_cnn_dino.py', '--eval-only', '--checkpoint', checkpoint, '--data-root', DATA,
-                '--output-dir', folder / out, '--batch-size', 1, '--global-batch-size', 1, '--amp-dtype', 'float32', *KNN, *args)
+                '--output-dir', folder / out, '--batch-size', 1, '--global-batch-size', 1, '--amp-dtype', 'float32', *KNN, *args,
+                **options)
         return json.loads(next((folder / out).rglob('knn.json')).read_text())
 
     def sweep(out, *args, **options):
@@ -183,7 +268,8 @@ def test_knn_evaluation(folder):
                 '--output-dir', folder / out, '--sweep-mode', 'all', '--device', 'cpu', *KNN, *args, **options)
         return json.loads((folder / out / 'all_knn_loop_sweep.json').read_text())
 
-    single, loops = evaluate('eval'), sweep('sweep')
+    single, loops = evaluate('eval', '--no-compile'), sweep('sweep', '--no-compile')
+    compare(loops, sweep('sweep_default'))
     assert 'compile' not in loops['metadata']
     if REFERENCE is not None:
         compare(sweep('sweep_reference', code=REFERENCE), loops)
@@ -193,8 +279,32 @@ def test_knn_evaluation(folder):
     compiled = sweep('sweep_compiled', '--compile')
     assert compiled['metadata'].pop('compile') is True
     compare(loops, compiled)
-    # One results file never mixes both.
-    sweep('sweep', '--compile', error='settings changed')
+    # The default with a CUDA device, and falling back.
+    assert evaluate('eval_default', as_on_cuda=True) == evaluate('eval_fallen_back', as_on_cuda=True, failing_rank=0) == single
+    default = sweep('sweep_compiled_default', as_on_cuda=True)
+    assert default['metadata'].pop('compile') is True
+    compare(compiled, default)
+    fallen_back = sweep('sweep_fallen_back', as_on_cuda=True, failing_rank=0)
+    compare(loops, fallen_back)
+    # One results file never mixes both. By default, one of the original code stays with it, finished or not, on every rank.
+    sweep('sweep', '--compile', as_on_cuda=True, error='to continue a sweep of the original code')
+    assert sweep('sweep', as_on_cuda=True) == loops
+    results = folder / 'sweep_fallen_back' / 'all_knn_loop_sweep.json'
+    for processes in (1, 2):
+        saved = json.loads(results.read_text())
+        saved['metadata']['world_size'] = processes
+        saved['records'].pop()
+        results.write_text(json.dumps(saved))
+        repeated = sweep('sweep_fallen_back', as_on_cuda=True, processes=processes)
+        assert repeated['records'][:-1] == saved['records']
+        compare(loops['records'], repeated['records'])
+        assert 'compile' not in repeated['metadata']
+    results = folder / 'sweep_compiled' / 'all_knn_loop_sweep.json'
+    saved = json.loads(results.read_text())
+    saved['records'].pop()
+    results.write_text(json.dumps(saved))
+    sweep('sweep_compiled', as_on_cuda=True, failing_rank=0, error='This sweep was started with compiled code')
+    sweep('sweep_compiled', '--no-compile', error='Use --overwrite or a new output directory.')
 
 
 def test_class_loop_export(folder):

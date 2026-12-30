@@ -26,10 +26,10 @@ import imagenet_recurrent_cnn_official as trainer
 import speedups
 
 SETTINGS = {
-    "original": [],
-    "original again": [],
-    "fast-grn": ["--fast-grn"],
-    "compile": ["--compile"],
+    "original": ["--no-fast"],
+    "original again": ["--no-fast"],
+    "fast-grn": ["--no-fast", "--fast-grn"],
+    "compile": ["--no-fast", "--compile"],
     "fast": ["--fast"],
     "fast again": ["--fast"],
 }
@@ -54,6 +54,8 @@ class Setting:
         args = trainer.parse_args(options)
         vars(args).update(device_args)
         args.amp = args.amp and args.device.type == "cuda"
+        speedups.resolve_speed_arguments(
+            args, convnext_version=args.convnext_version, cuda=args.device.type == "cuda")
         self.args, self.updates, self.done = args, updates, 0
         before = allocated(args.device)
         torch.manual_seed(0)

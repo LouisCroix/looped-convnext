@@ -1,17 +1,20 @@
-"""Opt-in speed switches for ImageNet training and evaluation of RecurrentCNN.
+"""Speed switches for training and evaluation of RecurrentCNN.
 
-Nothing here runs unless a switch is given. The switches change neither parameter
-names and shapes, nor precision, nor the random streams; see SPEED_NOTES.md for
-measurements.
+The ImageNet scripts use all of them by default on a CUDA device; --no-fast runs the
+original code. The DINO scripts use compile_model() by default there; --no-compile runs
+the original code. The switches change neither parameter names and shapes, nor precision,
+nor the random streams; see SPEED_NOTES.md for measurements.
 """
 
 from __future__ import annotations
 
 import argparse
+import gc
 import os
 import random
 import shutil
 import subprocess
+import textwrap
 import time
 from types import MethodType
 from typing import Any, Callable, Iterable
@@ -30,18 +33,25 @@ from recurrent_cnn import (
     ScheduledCNBlock,
 )
 
-# Without this option Inductor keeps backward graphs in NCHW, which costs about 10%.
+# Without this option Inductor keeps backward graphs in NCHW, which is slower.
 INDUCTOR_OPTIONS = {"force_layout_optimization": True}
 # Relative difference of compiled and original logits that stops the pre-flight check.
 # Rounding gives 0.01 to 0.04 with autocast for most trained models, 0.08 for one of them,
 # and below 0.001 without autocast.
 MAX_LOGIT_DIFFERENCE = {True: 0.1, False: 0.01}
+SWITCHES = ("compile", "fast_grn", "joint_validation")
+
+
+class SetupError(RuntimeError):
+    """The compiled model could not be set up; every rank raises it."""
 
 
 def add_speed_arguments(parser: argparse.ArgumentParser):
     group = parser.add_argument_group("speed switches (with bfloat16 and float32, results differ only by rounding)")
-    group.add_argument("--fast", action="store_true",
-                       help="turn on every speed switch; --fast --no-compile leaves one out")
+    group.add_argument("--fast", action=argparse.BooleanOptionalAction, default=None,
+                       help="turn every speed switch on or off. Default: on with a CUDA device, falling back "
+                            "to the original code with a warning if compilation cannot be set up; with --fast, "
+                            "such a failure stops. The switches below override it one by one")
     group.add_argument("--compile", action=argparse.BooleanOptionalAction, default=None,
                        help="compile the blocks with torch.compile; needs a C++ compiler")
     group.add_argument("--fast-grn", action=argparse.BooleanOptionalAction, default=None,
@@ -49,14 +59,27 @@ def add_speed_arguments(parser: argparse.ArgumentParser):
     return group
 
 
-def resolve_speed_arguments(args, *, convnext_version: int) -> None:
-    """Turn unset switches into the value that --fast implies."""
-    if args.compile is None:
-        args.compile = args.fast
-    if args.fast_grn is None:
-        args.fast_grn = args.fast and convnext_version == 2
+def resolve_speed_arguments(args, *, convnext_version: int, cuda: bool) -> dict[str, bool] | None:
+    """Replace every unset switch of args by True or False.
+
+    Without --fast and --no-fast, a CUDA device decides. Returns the switches to use if
+    compilation cannot be set up, or None if that must stop the run, because --fast or
+    --compile was given.
+    """
+    given = {name: getattr(args, name) for name in SWITCHES if hasattr(args, name)}
+    automatic = args.fast is None and given["compile"] is None
+    if args.fast is None:
+        args.fast = cuda
+    for name, value in given.items():
+        if value is None:
+            setattr(args, name, args.fast and (name != "fast_grn" or convnext_version == 2))
     if args.fast_grn and convnext_version != 2:
         raise ValueError("--fast-grn needs ConvNeXt V2 blocks")
+    return {"fast": False, **{name: bool(value) for name, value in given.items()}} if automatic else None
+
+
+def speed_settings(args) -> dict[str, bool]:
+    return {name: getattr(args, name) for name in ("fast", *SWITCHES) if hasattr(args, name)}
 
 
 def enable_fast_grn(model: RecurrentCNN) -> None:
@@ -163,6 +186,17 @@ def _compiled_block_forward(self, inputs, stochastic_depth_prob=None):
     return self._compiled_step(self, inputs, mask)
 
 
+def restore_original_code(models: Iterable[RecurrentCNN]) -> None:
+    """Undo enable_fast_grn() and compile_model(), and release what a failed attempt still holds."""
+    for model in models:
+        for module in model.modules():
+            for name in ("forward", "_compiled_step", "_compiled_call_impl"):
+                vars(module).pop(name, None)
+    gc.collect()
+    if torch.cuda.is_initialized():
+        torch.cuda.empty_cache()
+
+
 def configure_compiler() -> str:
     """Set the compile policy of this process and return the C++ compiler in use."""
     name = os.environ.get("CXX") or "g++"
@@ -239,9 +273,35 @@ def compile_with_preflight(
         dist.all_gather_object(messages, messages[0])
     failed = [f"rank {rank}: {message}" for rank, message in enumerate(messages) if message]
     if failed:
-        raise RuntimeError("--compile failed before training or evaluation started\n"
-                           + "\n".join(failed)) from error
+        raise SetupError("--compile failed before training or evaluation started\n"
+                         + "\n".join(failed)) from error
     return summary
+
+
+def compile_or_fall_back(args, fallback, models: list[RecurrentCNN], eval_loader, *, log, **options) -> None:
+    """compile_with_preflight(), but if fallback is given, a failure restores the original code.
+
+    fallback is what resolve_speed_arguments() returned; args then takes its values. All
+    ranks do the same, because compile_with_preflight() fails on every rank or on none.
+    """
+    primary = args.rank == 0
+    if primary:
+        log.info("Compiling the model before the first batch; --no-fast runs the original code instead")
+    try:
+        summary = compile_with_preflight(models, eval_loader, fast_grn=args.fast_grn, **options)
+    except SetupError as exc:
+        if fallback is None:
+            raise
+        reason = textwrap.shorten(str(exc), 1000)
+    else:
+        if primary:
+            log.info(summary)
+        return
+    restore_original_code(models)
+    vars(args).update(fallback)
+    if primary:
+        log.warning("Running the original, slower code, because the fast path could not be set up "
+                    "(--no-fast skips the attempt, --fast stops instead): %s", reason)
 
 
 def _preflight(models, device, autocast, image_size, eval_batch_sizes, train_batch_size,

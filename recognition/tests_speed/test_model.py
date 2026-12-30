@@ -5,9 +5,11 @@ import os
 import subprocess
 import sys
 import tempfile
+from argparse import ArgumentParser, BooleanOptionalAction
 from contextlib import nullcontext
 from datetime import timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import torch
 import torch.distributed as dist
@@ -240,6 +242,76 @@ def test_failures_are_loud():
         expect_error("recompile_limit_hit", lambda: [double(torch.ones(n)) for n in range(2, 6)])
     finally:
         torch._dynamo.config.recompile_limit = limit
+
+
+def test_which_switches_are_on():
+    parser = ArgumentParser()
+    speedups.add_speed_arguments(parser).add_argument("--joint-validation", action=BooleanOptionalAction)
+    nothing = dict(compile=False, fast_grn=False, joint_validation=False)
+    everything = dict(compile=True, fast_grn=True, joint_validation=True)
+    cases = [  # options, switches with a CUDA device, without one, and what to fall back to with a CUDA device
+        ("", everything, nothing, nothing),
+        ("--fast", everything, everything, None),
+        ("--no-fast", nothing, nothing, None),
+        ("--no-compile", {**everything, "compile": False}, nothing, None),
+        ("--no-fast-grn", {**everything, "fast_grn": False}, nothing, nothing),
+        ("--joint-validation", everything, {**nothing, "joint_validation": True}, {**nothing, "joint_validation": True}),
+        ("--compile", everything, {**nothing, "compile": True}, None),
+        ("--no-fast --compile", {**nothing, "compile": True}, {**nothing, "compile": True}, None),
+        ("--fast --no-compile", {**everything, "compile": False}, {**everything, "compile": False}, None),
+    ]
+    for options, on_cuda, elsewhere, expected_fallback in cases:
+        for cuda, expected in ((True, on_cuda), (False, elsewhere)):
+            args = parser.parse_args(options.split())
+            fallback = speedups.resolve_speed_arguments(args, convnext_version=2, cuda=cuda)
+            fast = "--fast" in options.split() or cuda and "--no-fast" not in options.split()
+            assert speedups.speed_settings(args) == {"fast": fast, **expected}, (options, cuda, args)
+            if cuda and args.compile:
+                assert fallback == (expected_fallback and {"fast": False, **expected_fallback}), (options, fallback)
+    args = parser.parse_args([])
+    speedups.resolve_speed_arguments(args, convnext_version=1, cuda=True)
+    assert args.compile and args.joint_validation and not args.fast_grn, "ConvNeXt V1 has no GRN"
+    expect_error("needs ConvNeXt V2", speedups.resolve_speed_arguments, parser.parse_args(["--fast-grn"]),
+                 convnext_version=1, cuda=True)
+
+
+def test_fall_back_restores_the_original_code():
+    """The check fails after everything was compiled; the model must then behave as if nothing had happened."""
+    class Log:
+        def __init__(self):
+            self.warnings = []
+
+        def info(self, *_):
+            pass
+
+        def warning(self, message, *values):
+            self.warnings.append(message % values)
+
+    def attempt(model, fallback, log):
+        args = SimpleNamespace(fast=True, compile=True, fast_grn=True, rank=0)
+        loader = torch.utils.data.DataLoader(range(7), batch_size=4)
+        speedups.compile_or_fall_back(
+            args, fallback, [model], loader, log=log, device=torch.device(DEVICE), autocast=nullcontext,
+            image_size=32, train_batch_size=6, backend="aot_eager")
+        return args
+
+    limits, fallback = dict(speedups.MAX_LOGIT_DIFFERENCE), dict(fast=False, compile=False, fast_grn=False)
+    speedups.MAX_LOGIT_DIFFERENCE.update({True: 0, False: 0})
+    try:
+        for config in (TINY, dict(TINY, convnext_version=1, conv_model="t")):
+            model, log = build(config), Log()
+            args = attempt(model, fallback, log)
+            assert vars(args) == {**fallback, "rank": 0}
+            assert len(log.warnings) == 1 and "logits differ" in log.warnings[0], log.warnings
+            for module, untouched in zip(model.modules(), build(config).modules(), strict=True):
+                assert vars(module).keys() - vars(untouched).keys() <= {"_drop_path_prob"}  # set by every forward pass
+            graphs = speedups.compiled_graphs()
+            if DEVICE == "cpu":
+                assert not differences(step(build(config), images()), step(model, images()))
+            assert speedups.compiled_graphs() == graphs, "still compiled"
+        expect_error("logits differ", attempt, build(TINY), None, Log())
+    finally:
+        speedups.MAX_LOGIT_DIFFERENCE.update(limits)
 
 
 def _failing_rank(rank, address):

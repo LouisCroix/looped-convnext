@@ -15,16 +15,19 @@ same noise, so grids can be compared cell by cell.
 Bulk mode (--npz): the input format of the ADM evaluator, arr_0 uint8 (N, 256, 256, 3) and labels int64 (N,); sample i
 has class i % 1000. Batch b draws its noise from a generator seeded with (seed, b), so the result does not depend on
 how the work is split, only on --batch and on the type of GPU (looped_gen/noise.py says why). To use several GPUs, start
-one process per GPU with --world W --rank r, then run the same command once with --world W --merge. --compile makes long
-jobs faster; the samples then differ from those without it by rounding.
+one process per GPU with --world W --rank r, then run the same command once with --world W --merge. On a CUDA device,
+bulk mode compiles the network and the VAE decoder first. --no-compile runs the original code, which also saves the time of
+the compilation in a short job; the samples of the two differ by rounding.
 
 --latents FILE.npz writes the final latents (N, 4, 32, 32) instead of images and does not need the VAE.
 
 The samples of the paper's figures: tools/paper_samples.py. Animations: tools/visualise.py.
 """
 import argparse
+import gc
 import json
 import os
+import textwrap
 import time
 from pathlib import Path
 
@@ -169,6 +172,11 @@ def replay(model, labels, rows, *, seed=0, batch_index=0, gpu=None, cfg=1.0, ste
     return sample_sde(v, stream(*shape), steps=steps, draw=lambda: stream(*shape), on_step=record)[keep]
 
 
+def compile_by_default(device):
+    """Whether bulk mode compiles if neither --compile nor --no-compile is given."""
+    return torch.device(device).type == "cuda"
+
+
 def compile_sampler(model, vae, batch_sizes, *, cfg=1.0, loops=None, vae_bf16=False):
     """torch.compile for the network and the VAE decoder, in place: the weights and their names stay the same.
 
@@ -179,6 +187,30 @@ def compile_sampler(model, vae, batch_sizes, *, cfg=1.0, loops=None, vae_bf16=Fa
         vae.decoder.compile(dynamic=False)
     for n in batch_sizes:
         generate(model, vae, [0] * n, steps=1, cfg=cfg, loops=loops, vae_bf16=vae_bf16)
+    if not torch._dynamo.utils.counters["stats"]["unique_graphs"]:
+        raise RuntimeError("nothing was compiled; is TORCH_COMPILE_DISABLE or TORCHDYNAMO_DISABLE set?")
+
+
+def prepare_sampler(model, vae, batch_sizes, *, fall_back, **options):
+    """compile_sampler with a message; with fall_back, a failure restores the original code instead of stopping."""
+    start = time.time()
+    try:
+        compile_sampler(model, vae, batch_sizes, **options)
+    except Exception as error:
+        if not fall_back:
+            raise
+        reason = textwrap.shorten(f"{type(error).__name__}: {error}", 1000)
+    else:
+        print(f"compiled for batch sizes {batch_sizes} in {time.time() - start:.0f} s", flush=True)
+        return
+    for module in (model, vae and vae.decoder):
+        if module is not None:
+            module._compiled_call_impl = None  # what module.compile() sets
+    gc.collect()  # the failed attempt may still hold GPU memory
+    if torch.cuda.is_initialized():
+        torch.cuda.empty_cache()
+    print("WARNING: running the original, slower code, because torch.compile could not be set up (--no-compile skips the "
+          f"attempt, --compile stops instead): {reason}", flush=True)
 
 
 def write_grid(path, strips, rows, cols):
@@ -238,9 +270,10 @@ def main():
     g.add_argument("--n", type=int, default=50_000)
     g.add_argument("--batch", type=int, default=250)
     g.add_argument("--vae_bf16", action="store_true", help="decode in bfloat16 (used for the paper's FID-10K curves)")
-    g.add_argument("--compile", action="store_true",
-                   help="torch.compile the network and the VAE decoder: faster steps and less memory, but the start takes a "
-                        "minute or more (on a CPU it also needs a C++ compiler)")
+    g.add_argument("--compile", action=argparse.BooleanOptionalAction, default=None,
+                   help="torch.compile the network and the VAE decoder: faster steps and less memory, but the start takes "
+                        "longer (on a CPU it also needs a C++ compiler). Default: on for a CUDA device, falling back to the "
+                        "original code with a warning if it fails; with --compile, a failure stops")
     g.add_argument("--rank", type=int, default=0)
     g.add_argument("--world", type=int, default=1)
     g.add_argument("--merge", action="store_true", help="join the --world part files into the output file")
@@ -277,11 +310,11 @@ def main():
         vae = load_vae(a.vae, device) if a.npz else None
         print(f"{model.name} ({count_params(model) / 1e6:.2f}M, step {model.train_steps}): {len(labels)} samples, {a.sampler} "
               f"{a.steps} steps, guidance {a.cfg}, {a.loops or model.loops} passes; written at the end", flush=True)
-        if a.compile:
-            start = time.time()
+        if compile_by_default(device) if a.compile is None else a.compile:
             sizes = {min(a.batch, len(labels)), len(labels) % a.batch} - {0}  # full batches and a shorter last one
-            compile_sampler(model, vae, sorted(sizes), cfg=a.cfg, loops=a.loops, vae_bf16=a.vae_bf16)
-            print(f"compiled for batch sizes {sorted(sizes)} in {time.time() - start:.0f} s", flush=True)
+            prepare_sampler(model, vae, sorted(sizes), fall_back=a.compile is None, cfg=a.cfg, loops=a.loops, vae_bf16=a.vae_bf16)
+        else:
+            print("torch.compile is off", flush=True)
         images, latents = generate(model, vae, labels, sampler=a.sampler, steps=a.steps, cfg=a.cfg, seed=a.seed,
                                    batch=a.batch, first_batch=first, loops=a.loops, vae_bf16=a.vae_bf16, progress=True)
         target = path if a.world == 1 else part(a.rank)

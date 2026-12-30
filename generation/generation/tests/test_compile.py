@@ -1,10 +1,13 @@
-"""Checks of sample.py --compile on narrow models with random weights (no checkpoints, no data).
+"""Checks of --compile and --no-compile in sample.py on narrow models with random weights (no checkpoints, no data).
 
     python tests/test_compile.py
 
 Runs on a GPU if there is one, else on the CPU, where torch.compile needs a C++ compiler. Takes a few minutes with an empty
-compile cache.
+compile cache. REFERENCE_REPO=/path/to/checkout also compares --no-compile bit for bit with that checkout of the original code.
 """
+import contextlib
+import io
+import os
 import subprocess
 import sys
 import tempfile
@@ -89,22 +92,86 @@ def test_a_compiler_error_stops_the_program():
         model.compile = saved
 
 
+def test_disabled_compilation_is_a_failure():
+    """PyTorch then runs the original code without a word."""
+    model = model_on_device("C-S-3x4")
+    saved = torch._dynamo.utils.counters["stats"].pop("unique_graphs", 0)
+    model.compile = lambda **kw: None
+    try:
+        raises(RuntimeError, "nothing was compiled", sample.compile_sampler, model, None, [2])
+    finally:
+        torch._dynamo.utils.counters["stats"]["unique_graphs"] = saved
+
+
+def write_checkpoint(folder):
+    torch.save(dict(name="HC-H-3x4", config=dict(CONFIGS["HC-H-3x4"], **TINY["HC-H-3x4"]), step=1, weights="ema",
+                    state_dict=tiny("HC-H-3x4").state_dict()), f"{folder}/HC-H-3x4.pt")
+
+
+def test_default():
+    """Compiled on a CUDA device only. If that fails, the original code runs after one warning; with --compile it stops."""
+    torch._dynamo.reset()
+    assert sample.compile_by_default("cuda") and sample.compile_by_default("cuda:1") and not sample.compile_by_default("cpu")
+    with tempfile.TemporaryDirectory() as d:
+        write_checkpoint(d)
+
+        def job(out, *args):
+            """sample.py in this process: its output and the samples."""
+            text, saved = io.StringIO(), sys.argv
+            sys.argv = ["sample.py", "--model", "HC-H-3x4", "--ckpt_dir", d, "--device", DEVICE, "--latents", f"{d}/{out}.npz", "--n", "7",
+                        "--batch", "4", "--steps", "3", "--cfg", "1.75", "--sampler", "sde", *args]
+            try:
+                with contextlib.redirect_stdout(text):
+                    sample.main()
+            finally:
+                sys.argv = saved
+            with np.load(f"{d}/{out}.npz") as f:
+                return text.getvalue(), f["latents"]
+
+        def fails_late(*args, **kw):
+            compile_sampler(*args, **kw)
+            raise RuntimeError("simulated failure")
+
+        off, on = job("off", "--no-compile"), job("on", "--compile")
+        assert "torch.compile is off" in off[0] and "compiled for batch sizes [3, 4]" in on[0]
+        by_default, compile_sampler = sample.compile_by_default, sample.compile_sampler
+        try:
+            sample.compile_by_default = lambda device: False
+            assert np.array_equal(job("cpu")[1], off[1])
+            sample.compile_by_default = lambda device: True  # as on a CUDA device
+            text, latents = job("cuda")
+            assert "compiled for batch sizes [3, 4]" in text and "WARNING" not in text and np.array_equal(latents, on[1])
+            assert "torch.compile is off" in job("still_off", "--no-compile")[0]
+            sample.compile_sampler = fails_late
+            text, latents = job("fallen_back")
+            assert text.count("WARNING") == 1 and "RuntimeError: simulated failure" in text and "compiled for" not in text, text
+            assert np.array_equal(latents, off[1])
+            raises(RuntimeError, "simulated failure", job, "stopped", "--compile")
+        finally:
+            sample.compile_by_default, sample.compile_sampler = by_default, compile_sampler
+
+
 def test_command_line():
     """A job with a shorter last batch: one process equals two processes and --merge. Grid mode refuses the option."""
     with tempfile.TemporaryDirectory() as d:
-        torch.save(dict(name="HC-H-3x4", config=dict(CONFIGS["HC-H-3x4"], **TINY["HC-H-3x4"]), step=1, weights="ema",
-                        state_dict=tiny("HC-H-3x4").state_dict()), f"{d}/HC-H-3x4.pt")
+        write_checkpoint(d)
 
-        def run(*args, code=0):
-            r = subprocess.run([sys.executable, "-W", "ignore", str(ROOT / "sample.py"), "--model", "HC-H-3x4", "--ckpt_dir", d,
-                                *map(str, args)], capture_output=True, text=True)
+        def run(*args, code=0, script=ROOT / "sample.py", **env):
+            r = subprocess.run([sys.executable, "-W", "ignore", str(script), "--model", "HC-H-3x4", "--ckpt_dir", d,
+                                *map(str, args)], capture_output=True, text=True, env={**os.environ, **env})
             assert r.returncode == code, r.stdout + r.stderr
             return r.stdout + r.stderr
 
-        def job(out, *args):
-            return run("--latents", f"{d}/{out}.npz", "--n", 11, "--batch", 4, "--steps", 3, "--cfg", 1.75, "--sampler", "sde", *args)
+        def job(out, *args, **kw):
+            return run("--latents", f"{d}/{out}.npz", "--n", 11, "--batch", 4, "--steps", 3, "--cfg", 1.75, "--sampler", "sde",
+                       *args, **kw)
 
-        assert "compiled" not in job("eager")
+        assert "compiled" not in job("eager", "--no-compile")
+        assert "nothing was compiled" in job("disabled", "--compile", code=1, TORCH_COMPILE_DISABLE="1")
+        if os.environ.get("REFERENCE_REPO"):
+            job("reference", script=Path(os.environ["REFERENCE_REPO"]) / "generation" / "generation" / "sample.py")
+            with np.load(f"{d}/eager.npz") as mine, np.load(f"{d}/reference.npz") as reference:
+                assert mine.files == reference.files and all(np.array_equal(mine[k], reference[k]) for k in mine.files)
         assert "compiled for batch sizes [3, 4]" in job("whole", "--compile")
         for more in (("--rank", 0), ("--rank", 1), ("--merge",)):
             job("split", "--compile", "--world", 2, *more)

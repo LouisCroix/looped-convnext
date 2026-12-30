@@ -39,21 +39,13 @@ Set `SWEEP_MODE=all` to vary all stages together.
 
 ## Faster training and evaluation
 
-Set `FAST=1` in either launcher, or pass `--fast` to the Python scripts, to turn on the speed switches. They are off by default.
+This is on by default on GPUs; `FAST=0` (or `--no-fast`) gives the original code path. The two launchers above compile the model with `torch.compile`, compute Global Response Normalization in one step, and, in training, score the raw and EMA weights in one validation pass.
 
-```bash
-ARR1=3,3,3,1 ARR2=4,4,4,4 KERNEL_SIZE=7 GPUS_PER_NODE=4 FAST=1 WANDB_MODE=disabled \
-    bash recognition/script/run_imagenet_recurrent_cnn_official.sh
-```
+Compilation needs a C++ compiler (`g++`, or set `CXX`) and happens before the first batch. If it cannot be set up, the run logs a warning and uses the original code. Results differ from the original code path only by rounding, and checkpoints are interchangeable. See [SPEED_NOTES.md](SPEED_NOTES.md) for details.
 
-`--fast` compiles the blocks with `torch.compile`, computes Global Response Normalization and its gradient in one step, and scores the raw and EMA weights in one pass over the validation set. The table gives images per second on one RTX A5000 (24 GB) with PyTorch 2.14, 224 × 224 images, 7 × 7 kernels, and bfloat16, without image loading and mixup. The numbers are preliminary: they come from a prototype of the switches, and the speed of the code in this repository has not been measured yet.
+Training speed in images per second on one RTX A5000 (24 GB) with `ARR1=3,3,3,1`, 7 × 7 kernels, and bfloat16, without image loading:
 
-| `ARR1` | `ARR2` | Images per GPU | Training, default → fast | Peak memory |
-|---|---|---:|---:|---:|
-| 3,3,3,1 | 4,4,4,4 | 64 | 108 → 333 (3.1×) | 19.3 → 9.1 GiB |
-| 3,3,3,1 | 2,2,2,2 | 128 | 219 → 687 (3.1×) | 19.7 → 9.3 GiB |
-| 3,3,3,1 | 1,1,3,3 | 128 | 318 → 930 (2.9×) | 13.4 → 6.5 GiB |
-
-Training on ImageNet images with four of these GPUs gained less: 2.7× for `ARR2=4,4,4,4` and 2.4× for `1,1,3,3`, with a prototype that only compiled the blocks.
-
-With bfloat16 (the launchers' default) and float32, results differ from the default only by rounding. With float16, the original and compiled code can overflow at different loss scales, so the loss scaler may skip different updates. Checkpoints keep their names, shapes, and format, so released weights load unchanged and a run can be resumed with or without `--fast`. Compilation needs a C++ compiler (`g++`, or set `CXX`) and took a little over a minute in the prototype, at the start of the first run; set `TORCHINDUCTOR_CACHE_DIR` to a folder that survives between jobs to reuse the result. Other GPU types have not been measured. See [SPEED_NOTES.md](SPEED_NOTES.md) for the individual switches, tests, and benchmark.
+| `ARR2` | Images per GPU | `FAST=0` → default | Peak memory |
+|---|---:|---:|---:|
+| 4,4,4,4 | 64 | 108 → 331 (3.1×) | 19.4 → 9.2 GiB |
+| 1,1,3,3 | 128 | 314 → 901 (2.9×) | 13.5 → 6.6 GiB |

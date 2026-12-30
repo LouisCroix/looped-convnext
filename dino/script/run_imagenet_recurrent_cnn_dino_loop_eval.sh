@@ -34,7 +34,7 @@ KNN_TEMPERATURE="${KNN_TEMPERATURE:-0.07}"
 QUERY_CHUNK="${QUERY_CHUNK:-256}"
 BANK_CHUNK="${BANK_CHUNK:-16384}"
 OVERWRITE="${OVERWRITE:-0}"
-COMPILE="${COMPILE:-0}"
+COMPILE="${COMPILE:-}"  # empty: torch.compile for ConvNeXt on GPUs if it can be set up; 1: --compile; 0: --no-compile, the original code
 DRY_RUN="${DRY_RUN:-0}"
 
 cd "${PROJECT_ROOT}"
@@ -84,7 +84,7 @@ if [[ "${OVERWRITE}" != "0" && "${OVERWRITE}" != "1" ]]; then
     echo "OVERWRITE must be 0 or 1, got ${OVERWRITE}" >&2
     exit 1
 fi
-if [[ "${COMPILE}" != "0" && "${COMPILE}" != "1" ]]; then
+if [[ -n "${COMPILE}" && "${COMPILE}" != "0" && "${COMPILE}" != "1" ]]; then
     echo "COMPILE must be 0 or 1, got ${COMPILE}" >&2
     exit 1
 fi
@@ -126,6 +126,8 @@ if [[ "${OVERWRITE}" == "1" ]]; then
 fi
 if [[ "${COMPILE}" == "1" ]]; then
     EVAL_ARGS+=(--compile)
+elif [[ "${COMPILE}" == "0" ]]; then
+    EVAL_ARGS+=(--no-compile)
 fi
 
 COMMAND=("${PYTHON_BIN}" -m torch.distributed.run --standalone

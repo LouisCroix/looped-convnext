@@ -29,7 +29,7 @@ AMP="${AMP:-1}"
 AMP_DTYPE="${AMP_DTYPE:-bfloat16}"
 LIMIT_VAL="${LIMIT_VAL:-0}"
 OVERWRITE="${OVERWRITE:-0}"
-FAST="${FAST:-0}"
+FAST="${FAST:-}"  # empty: fast path on GPUs if it can be set up; 1: --fast; 0: --no-fast, the original code
 DRY_RUN="${DRY_RUN:-0}"
 
 cd "${PROJECT_ROOT}"
@@ -79,7 +79,7 @@ if [[ "${OVERWRITE}" != "0" && "${OVERWRITE}" != "1" ]]; then
     echo "OVERWRITE must be 0 or 1, got ${OVERWRITE}" >&2
     exit 1
 fi
-if [[ "${FAST}" != "0" && "${FAST}" != "1" ]]; then
+if [[ -n "${FAST}" && "${FAST}" != "0" && "${FAST}" != "1" ]]; then
     echo "FAST must be 0 or 1, got ${FAST}" >&2
     exit 1
 fi
@@ -117,6 +117,8 @@ if [[ "${OVERWRITE}" == "1" ]]; then
 fi
 if [[ "${FAST}" == "1" ]]; then
     EVAL_ARGS+=(--fast)
+elif [[ "${FAST}" == "0" ]]; then
+    EVAL_ARGS+=(--no-fast)
 fi
 
 COMMAND=("${PYTHON_BIN}" -m torch.distributed.run --standalone
