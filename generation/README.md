@@ -47,4 +47,6 @@ python generation/sample.py --model HC-H-3x4 --cfg 1.75 \
     --sampler sde --steps 250 --n 50000 --npz out/hc.npz
 ```
 
+Faster sampling is on by default on GPUs for such jobs; `--no-compile` gives the original code path. The network and the VAE decoder are compiled before the first sample, which made a sampling step 1.3× to 1.9× faster on one RTX A5000; samples differ by rounding. See [the notes](../recognition/SPEED_NOTES.md#sampling).
+
 Evaluate `out/hc.npz` with the ADM evaluator and `VIRTUAL_imagenet256_labeled.npz`. For the training curves and early exits, we use [fid.py](generation/tools/fid.py) with 10,000 samples and a 50-step ODE sampler.

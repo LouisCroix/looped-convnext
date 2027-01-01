@@ -49,9 +49,15 @@ WANDB_DIR="${WANDB_DIR:-wandb/recurrent-convnext-official}"
 RESUME="${RESUME:-}"
 DRY_RUN="${DRY_RUN:-0}"
 REQUIRE_CUDA="${REQUIRE_CUDA:-1}"
+FAST="${FAST:-}"  # empty: fast path on GPUs if it can be set up; 1: --fast; 0: --no-fast, the original code
 
 if [[ "${MIDLOOP}" != "0" && "${MIDLOOP}" != "1" ]]; then
     echo "MIDLOOP must be 0 or 1" >&2
+    exit 1
+fi
+
+if [[ -n "${FAST}" && "${FAST}" != "0" && "${FAST}" != "1" ]]; then
+    echo "FAST must be 0 or 1, got ${FAST}" >&2
     exit 1
 fi
 
@@ -207,6 +213,11 @@ else
 fi
 if [[ -n "${RESUME}" ]]; then
     TRAIN_ARGS+=(--resume "${RESUME}")
+fi
+if [[ "${FAST}" == "1" ]]; then
+    TRAIN_ARGS+=(--fast)
+elif [[ "${FAST}" == "0" ]]; then
+    TRAIN_ARGS+=(--no-fast)
 fi
 
 COMMAND=(

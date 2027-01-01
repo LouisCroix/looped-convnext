@@ -36,3 +36,16 @@ CHECKPOINT=/path/to/checkpoint_best_raw.pt \
 ```
 
 Set `SWEEP_MODE=all` to vary all stages together.
+
+## Faster training and evaluation
+
+This is on by default on GPUs; `FAST=0` (or `--no-fast`) gives the original code path. The two launchers above compile the model with `torch.compile`, compute Global Response Normalization in one step, and, in training, score the raw and EMA weights in one validation pass.
+
+Compilation needs a C++ compiler (`g++`, or set `CXX`) and happens before the first batch. If it cannot be set up, the run logs a warning and uses the original code. Results differ from the original code path only by rounding, and checkpoints are interchangeable. See [SPEED_NOTES.md](SPEED_NOTES.md) for details.
+
+Training speed in images per second on one RTX A5000 (24 GB) with `ARR1=3,3,3,1`, 7 × 7 kernels, and bfloat16, without image loading:
+
+| `ARR2` | Images per GPU | `FAST=0` → default | Peak memory |
+|---|---:|---:|---:|
+| 4,4,4,4 | 64 | 108 → 331 (3.1×) | 19.4 → 9.2 GiB |
+| 1,1,3,3 | 128 | 314 → 901 (2.9×) | 13.5 → 6.6 GiB |

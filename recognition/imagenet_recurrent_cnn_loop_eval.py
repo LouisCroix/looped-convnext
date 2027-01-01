@@ -38,6 +38,14 @@ from recurrent_cnn import (
     validate_conv_model,
     validate_stage_arrays,
 )
+from speedups import (
+    add_speed_arguments,
+    compile_or_fall_back,
+    compiled_graphs,
+    enable_fast_grn,
+    resolve_speed_arguments,
+    speed_settings,
+)
 
 
 LOG = logging.getLogger("recurrent_convnext_loop_eval")
@@ -147,6 +155,7 @@ def parse_args(argv: Optional[list[str]] = None):
         action="store_true",
         help="replace this sweep's existing JSON, CSV, and PNG instead of resuming",
     )
+    add_speed_arguments(parser)
     return parser.parse_args(argv)
 
 
@@ -491,6 +500,22 @@ def checkpoint_identity(path: Path, checkpoint: Mapping[str, Any]) -> dict[str, 
     }
 
 
+def speed_metadata(args) -> dict[str, bool]:
+    """The switches that are on: sweeps of the original code keep their metadata, and one never mixes both."""
+    return {key: True for key in ("compile", "fast_grn") if getattr(args, key, False)}
+
+
+def recorded_speed_metadata(json_path: Path) -> Optional[dict[str, bool]]:
+    """What speed_metadata() was for an existing result file."""
+    if not json_path.exists():
+        return None
+    payload = json.loads(json_path.read_text(encoding="utf-8"))
+    evaluation = payload.get("evaluation") if isinstance(payload, dict) else None
+    if not isinstance(evaluation, dict):
+        return None
+    return {key: evaluation[key] for key in ("compile", "fast_grn") if key in evaluation}
+
+
 def result_metadata(
     checkpoint_path: Path,
     checkpoint: Mapping[str, Any],
@@ -540,6 +565,7 @@ def result_metadata(
             "weights": "raw",
             "amp": args.amp,
             "amp_dtype": args.amp_dtype if args.amp else None,
+            **speed_metadata(args),
         },
     }
 
@@ -705,10 +731,13 @@ def load_existing_results(
             for key in ("reg_mode", "n_reg", "delta_mode", "reg_head"):
                 architecture.pop(key, None)
     if payload != dict(expected_metadata):
-        raise ValueError(
+        message = (
             "Existing loop sweep metadata does not match this run; use "
             "--overwrite or select another --output-dir"
         )
+        if any(expected_metadata["evaluation"].get(name) for name in ("compile", "fast_grn")):
+            message += ", or --no-fast (FAST=0) to continue a sweep of the original code path"
+        raise ValueError(message)
     if not isinstance(results, list):
         raise ValueError("Existing result JSON has no valid results list")
     allowed = set(expected_metadata["sweep"]["repeat_counts"])
@@ -777,6 +806,9 @@ def run(args) -> None:
     checkpoint = load_official_checkpoint(checkpoint_path)
     mode = args.sweep_mode
     spec = checkpoint_spec(checkpoint, mode)
+    speed_fallback = resolve_speed_arguments(
+        args, convnext_version=spec.convnext_version, cuda=args.device.type == "cuda"
+    )
     training_repeats = training_sweep_repeats(spec, mode)
     key = _record_key(mode)
     loader, data_root, val_size = create_validation_loader(args, spec)
@@ -793,13 +825,34 @@ def run(args) -> None:
     )
     del checkpoint
 
+    def use_original_code():
+        vars(args).update(speed_fallback)
+        for name in ("compile", "fast_grn"):
+            metadata["evaluation"].pop(name, None)
+        metadata["evaluation"].update(speed_metadata(args))
+
     def prepare_output():
         output_dir.mkdir(parents=True, exist_ok=True)
+        # By default, a sweep that was made with the original code stays with it.
+        original = (
+            args.compile and speed_fallback is not None and not args.overwrite
+            and recorded_speed_metadata(output_dir / _result_files(mode)[0])
+            == speed_metadata(argparse.Namespace(**speed_fallback))
+        )
+        if original:
+            use_original_code()
         records = load_existing_results(output_dir, metadata, args.overwrite)
         save_artifacts(metadata, records, output_dir)
-        return records
+        return records, original
 
-    records = _primary_call(args, prepare_output)
+    records, original = _primary_call(args, prepare_output)
+    if original:
+        use_original_code()  # on the other ranks too
+        if _is_primary(args):
+            LOG.info(
+                "This sweep was made with the original code, so it continues with it; "
+                "--overwrite or another --output-dir starts one with the fast path"
+            )
 
     completed = {int(record[key]) for record in records}
     pending = [
@@ -823,6 +876,31 @@ def run(args) -> None:
     model = build_sweep_model(spec, weights, mode).to(args.device)
     model.eval()
     del weights
+    if args.compile:
+        compile_or_fall_back(
+            args,
+            speed_fallback,
+            [model],
+            loader,
+            log=LOG,
+            device=args.device,
+            autocast=lambda: _autocast(args),
+            image_size=spec.image_size,
+            no_grad=torch.inference_mode,
+        )
+        graphs = compiled_graphs()
+        if not args.compile:  # it fell back
+            if records:
+                raise RuntimeError(
+                    "This sweep was started with the fast path, which could not be set up now; "
+                    "use --no-fast with --overwrite or another --output-dir"
+                )
+            use_original_code()
+            _primary_call(args, lambda: save_artifacts(metadata, records, output_dir))
+    if args.fast_grn and not args.compile:
+        enable_fast_grn(model)
+    if _is_primary(args):
+        LOG.info("speed switches: %s", speed_settings(args))
     for repeats in pending:
         set_sweep_repeats(model, spec, repeats, mode)
         metrics = evaluate_model(args, model, loader)
@@ -847,6 +925,9 @@ def run(args) -> None:
                 metrics["elapsed_sec"],
             )
 
+    if args.compile and compiled_graphs() > graphs:
+        LOG.warning("Compiled %d more graphs during the sweep; expected none",
+                    compiled_graphs() - graphs)
     if _is_primary(args):
         best = max(records, key=lambda record: float(record["val_acc1"]))
         LOG.info(

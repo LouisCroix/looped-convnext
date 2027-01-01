@@ -26,6 +26,17 @@ MODEL_TYPE=conv CONV_MODEL=a ARR2=6,6,6,6 GPUS_PER_NODE=4 WANDB_MODE=disabled \
 
 For ViT-5 Tiny, replace `MODEL_TYPE=conv CONV_MODEL=a ARR2=6,6,6,6` with `MODEL_TYPE=vit VIT_MODEL=t VIT_REPEATS=6`.
 
+### Faster ConvNeXt training
+
+This is on by default on GPUs; `COMPILE=0` (or `--no-compile`) gives the original code path. The launcher above and the loop evaluation below compile the ConvNeXt backbones with `torch.compile` before the first batch. This needs a C++ compiler (`g++`, or set `CXX`); if it cannot be set up, the run logs a warning and uses the original code. Results differ by rounding; see [the notes](../recognition/SPEED_NOTES.md#dino) for details and for float16.
+
+Source images per second on one RTX A5000 (24 GB) with the V2-Atto recipe above, without image loading:
+
+| `BS_PER_GPU` | `COMPILE=0` → default | Peak memory |
+|---:|---:|---:|
+| 16 | 40 → 94 (2.3×) | 10.0 → 5.1 GiB |
+| 32 | 43 → 121 (2.8×) | 19.2 → 9.6 GiB |
+
 ## Evaluate the teacher
 
 Use the frozen ConvNeXt teacher to measure weighted 20-NN accuracy as the number of passes through all stages changes.

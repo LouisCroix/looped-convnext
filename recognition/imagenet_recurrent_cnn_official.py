@@ -52,6 +52,14 @@ from recurrent_cnn import (
     validate_convnext_version,
     validate_stage_arrays,
 )
+from speedups import (
+    add_speed_arguments,
+    compile_or_fall_back,
+    compiled_graphs,
+    enable_fast_grn,
+    resolve_speed_arguments,
+    speed_settings,
+)
 
 
 LOG = logging.getLogger("recurrent_convnext_official")
@@ -210,6 +218,9 @@ def parse_args(argv: Optional[list[str]] = None):
     parser.add_argument("--resume", default="")
     parser.add_argument("--save-every", type=int, default=25)
     parser.add_argument("--smoke", action="store_true")
+    speed = add_speed_arguments(parser)
+    speed.add_argument("--joint-validation", action=argparse.BooleanOptionalAction, default=None,
+                       help="score raw and EMA weights in one pass over the validation set")
 
     parser.add_argument("--wandb-project", default=os.environ.get("WANDB_PROJECT", "recurrent-convnext-imagenet"))
     parser.add_argument("--wandb-entity", default=os.environ.get("WANDB_ENTITY", ""))
@@ -612,6 +623,44 @@ def evaluate(args, model: nn.Module, loader: DataLoader) -> dict[str, float]:
     }
 
 
+@torch.no_grad()
+def evaluate_jointly(args, models: list[nn.Module], loader: DataLoader) -> list[dict[str, float]]:
+    """Return what evaluate() returns for each model, reading the validation set once."""
+    criterion = nn.CrossEntropyLoss()
+    sums = [[0.0, 0.0, 0.0] for _ in models]
+    samples = 0.0
+    for model in models:
+        model.eval()
+    # Every pass over a loader draws one worker seed. Draw those of the passes left out
+    # here, so that the augmentation of the following epochs stays the same.
+    for _ in models[1:]:
+        torch.empty((), dtype=torch.int64).random_()
+    for images, targets in loader:
+        images = images.to(args.device, non_blocking=True)
+        targets = targets.to(args.device, non_blocking=True)
+        batch_size = targets.numel()
+        samples += batch_size
+        for model, total in zip(models, sums):
+            with _autocast(args):
+                logits, _ = model(images)
+                loss = criterion(logits, targets)
+            total[0] += loss.item() * batch_size
+            total[1] += logits.argmax(1).eq(targets).sum().item()
+            total[2] += (
+                logits.topk(min(5, logits.shape[1]), dim=1)
+                .indices.eq(targets[:, None]).any(1).sum().item()
+            )
+    metrics = []
+    for total in sums:
+        loss_sum, correct1, correct5, count = _reduce_sums([*total, samples], args.device)
+        metrics.append({
+            "loss": loss_sum / count,
+            "acc1": 100.0 * correct1 / count,
+            "acc5": 100.0 * correct5 / count,
+        })
+    return metrics
+
+
 def capture_rng_state(args) -> dict[str, Any]:
     return {
         "python": random.getstate(),
@@ -945,6 +994,9 @@ def run(args) -> None:
     setup_logging_once()
     install_signal_handlers()
     args.device = init_distributed_device(args)
+    speed_fallback = resolve_speed_arguments(
+        args, convnext_version=args.convnext_version, cuda=args.device.type == "cuda"
+    )
     if args.device.type == "cuda":
         torch.backends.cuda.matmul.allow_tf32 = True
         torch.backends.cudnn.benchmark = True
@@ -1106,6 +1158,30 @@ def run(args) -> None:
             loss_scaler,
         )
 
+    graphs = 0
+    if args.compile:
+        compile_or_fall_back(
+            args,
+            speed_fallback,
+            [model, model_ema.module],
+            val_loader,
+            log=LOG,
+            device=args.device,
+            autocast=lambda: _autocast(args),
+            image_size=args.image_size,
+            train_batch_size=args.batch_size,
+        )
+        graphs = compiled_graphs()
+        if not args.compile:  # it fell back
+            config["training"].update(speed_settings(args))
+            if is_primary(args):
+                atomic_json_save(config, output_dir / "config.json")
+    if args.fast_grn and not args.compile:
+        enable_fast_grn(model)
+        enable_fast_grn(model_ema.module)
+    if is_primary(args):
+        LOG.info("speed switches: %s", speed_settings(args))
+
     if args.distributed:
         model = DDP(
             model,
@@ -1165,8 +1241,17 @@ def run(args) -> None:
             updates_per_epoch,
             num_updates,
         )
-        raw_metrics = evaluate(args, model, val_loader)
-        ema_metrics = evaluate(args, model_ema.module, val_loader)
+        if args.joint_validation:
+            raw_metrics, ema_metrics = evaluate_jointly(
+                args, [model, model_ema.module], val_loader
+            )
+        else:
+            raw_metrics = evaluate(args, model, val_loader)
+            ema_metrics = evaluate(args, model_ema.module, val_loader)
+        if args.compile and compiled_graphs() > graphs:
+            LOG.warning("Compiled %d more graphs during epoch %d; expected none",
+                        compiled_graphs() - graphs, epoch + 1)
+            graphs = compiled_graphs()
         improved_ema = ema_metrics["acc1"] > best_ema_acc1
         improved_raw = raw_metrics["acc1"] > best_raw_acc1
         best_ema_acc1 = max(best_ema_acc1, ema_metrics["acc1"])

@@ -34,6 +34,7 @@ EVAL_ONLY="${EVAL_ONLY:-0}"
 SMOKE_TEST="${SMOKE_TEST:-0}"           # 1: Python overrides settings with a small model and dataset configuration
 DRY_RUN="${DRY_RUN:-0}"
 REQUIRE_CUDA="${REQUIRE_CUDA:-1}"
+COMPILE="${COMPILE:-}"                 # Empty: torch.compile for ConvNeXt on GPUs if it can be set up; 1: --compile; 0: --no-compile, the original code
 
 # Backbone selection; ConvNeXt-specific settings below are ignored for ViT.
 MODEL_TYPE="${MODEL_TYPE:-vit}"       # conv / vit
@@ -141,7 +142,7 @@ for parameter in GLOBAL_SCALE LOCAL_SCALE COLOR_JITTER BLUR_SIGMA; do
         TRAIN_ARGS+=("--${flag//_/-}" "${values[@]}")
     fi
 done
-for parameter in NORM_LAST_LAYER EVAL_ONLY SMOKE_TEST GRAD_CHECKPOINTING; do
+for parameter in NORM_LAST_LAYER EVAL_ONLY SMOKE_TEST GRAD_CHECKPOINTING COMPILE; do
     if [[ -n "${!parameter:-}" ]]; then
         flag="${parameter,,}"
         flag="${flag//_/-}"
